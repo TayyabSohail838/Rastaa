@@ -1,0 +1,16 @@
+{
+  "name": "saath-chalo-backend",
+  "private": true,
+  "type": "module",
+  "description": "Saath Chalo backend: Supabase (Postgres + PostGIS) schema, API functions, seed and tests",
+  "scripts": {
+    "seed:build": "node scripts/build-seed.mjs",
+    "test": "node --test tests/backend.test.mjs",
+    "db:push": "npx supabase db push",
+    "functions:deploy": "npx supabase functions deploy route"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.3",
+    "@electric-sql/pglite-postgis": "^0.3.3"
+  }
+}
