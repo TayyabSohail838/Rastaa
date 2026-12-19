@@ -26,11 +26,12 @@ function shell(geometry: THREE.BufferGeometry) {
 }
 
 /** Back-face shell pushed out along its normals: a black outline that still respects fog. */
-function inkMaterial(color: string, thickness: number) {
+export function inkMaterial(color: string, thickness: number) {
   const m = new THREE.MeshBasicMaterial({ color, side: THREE.BackSide })
+  m.userData.thickness = { value: thickness } // change `.value` to animate the outline
   // Thickness is a uniform so all outlines share one shader. One shader per thickness made loading slow.
   m.onBeforeCompile = (s) => {
-    s.uniforms.inkThickness = { value: thickness }
+    s.uniforms.inkThickness = m.userData.thickness
     s.vertexShader = `uniform float inkThickness;\n${s.vertexShader}`.replace(
       '#include <begin_vertex>',
       '#include <begin_vertex>\n transformed += normalize(normal) * inkThickness;',
@@ -45,12 +46,14 @@ type InkedProps = {
   color?: string
   ink?: string
   thickness?: number
+  /** An outline material the caller animates. Replaces `ink` and `thickness`. */
+  outline?: THREE.Material
   /** Lime things stay flat lime; white things get soft flat shading. */
   flat?: boolean
   painted?: boolean
 } & Omit<React.ComponentProps<'group'>, 'color'>
 
-export function Inked({ geometry, color = '#ffffff', ink = INK, thickness = 0.04, flat, painted, children, ...rest }: InkedProps) {
+export function Inked({ geometry, color = '#ffffff', ink = INK, thickness = 0.04, outline, flat, painted, children, ...rest }: InkedProps) {
   const hull = useMemo(() => shell(geometry), [geometry])
   const mat = useMemo(() => inkMaterial(ink, thickness), [ink, thickness])
   return (
@@ -58,7 +61,7 @@ export function Inked({ geometry, color = '#ffffff', ink = INK, thickness = 0.04
       <mesh geometry={geometry}>
         {flat ? <meshBasicMaterial color={color} /> : <meshLambertMaterial color={color} vertexColors={painted} flatShading />}
       </mesh>
-      <mesh geometry={hull} material={mat} raycast={noRaycast} />
+      <mesh geometry={hull} material={outline ?? mat} raycast={noRaycast} />
       {children}
     </group>
   )

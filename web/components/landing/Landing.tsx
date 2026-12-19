@@ -13,6 +13,7 @@ import { labelLayer } from './Label'
 import { ProgressRoad } from './ProgressRoad'
 import { SoundToggle } from './Sound'
 import { StaticStory } from './StaticStory'
+import { NightSky, ThemeToggle, useNightPage, VehicleSwitch } from './theme'
 
 const load = () => import('./RoadScene')
 if (typeof window !== 'undefined') void load().catch(() => {}) // start the download early; dynamic() reports any failure
@@ -22,6 +23,7 @@ type Mode = 'wait' | 'full' | 'lite' | 'static'
 
 export function Landing() {
   const [mode, setMode] = useState<Mode>('wait')
+  useNightPage()
   useEffect(() => {
     ride.touch = matchMedia('(hover: none), (pointer: coarse)').matches
     ride.reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -42,16 +44,19 @@ function RoadPage({ mode, onWeak }: { mode: Mode; onWeak: () => void }) {
 
   return (
     <div className={mode === 'full' ? 'has-arrow' : ''}>
-      <header className="pointer-events-none fixed inset-x-0 top-2 z-50 flex items-center justify-between px-5 py-3 sm:px-8">
+      <header className="pointer-events-none fixed inset-x-0 top-2 z-50 flex items-center justify-between px-3 py-3 sm:px-8">
         <button type="button" onClick={() => rideTo(0)} aria-label="Rastaa, back to start" className="pointer-events-auto min-h-11 font-display text-xl tracking-tight"><span className="-mx-2 rounded bg-white/85 px-2 py-1">RASTAA</span></button>
-        <nav className="pointer-events-auto flex items-center gap-2 sm:gap-5">
-          <button type="button" onClick={() => rideTo(0.45)} className="min-h-11 px-2 font-medium"><span className="rounded bg-white/85 px-2 py-1">How it works</span></button>
-          <Link href="/login" className="btn !min-h-11 !px-5 !text-[15px]">Log in</Link>
+        <nav className="pointer-events-auto flex items-center gap-1.5 sm:gap-5">
+          <button type="button" onClick={() => rideTo(0.45)} className="min-h-11 whitespace-nowrap px-1 font-medium max-sm:text-[13px] sm:px-2"><span className="rounded bg-white/85 px-2 py-1">How it works</span></button>
+          <ThemeToggle />
+          <Link href="/login" className="btn !min-h-11 whitespace-nowrap !px-4 !text-[15px] sm:!px-5">Log in</Link>
         </nav>
       </header>
 
       <main>
         <div ref={track} className="h-[1150vh]" />
+
+        <NightSky />
 
         {/* The sky: the wordmark stands on the horizon, behind the transparent 3D canvas. */}
         <div className="pointer-events-none fixed inset-0 overflow-hidden" style={{ opacity: 'var(--sky, 1)' }}>
@@ -64,7 +69,7 @@ function RoadPage({ mode, onWeak }: { mode: Mode; onWeak: () => void }) {
           <div ref={labelLayer} className="pointer-events-none absolute inset-0 z-10" />
           {mode !== 'wait' && <RoadScene lite={mode === 'lite'} onWeak={onWeak} onReady={() => setReady(true)} />}
         </div>
-        <div aria-hidden className={`pointer-events-none fixed inset-x-0 bottom-0 top-1/2 bg-white ${ready ? 'road-cover' : ''}`} />
+        <div aria-hidden className={`pointer-events-none fixed inset-x-0 bottom-0 top-1/2 bg-white night-ground ${ready ? 'road-cover' : ''}`} />
 
         {/* The signs live in 3D space; this is the same story for screen readers. */}
         <div className="sr-only">
@@ -78,7 +83,10 @@ function RoadPage({ mode, onWeak }: { mode: Mode; onWeak: () => void }) {
 
       <div className={`pointer-events-none fixed inset-x-0 bottom-0 z-40 flex items-center justify-between px-5 pb-3 sm:px-8 ${arrived ? 'max-lg:hidden' : ''}`}>
         <p className="tag bg-white/80 px-1">{scene === 0 ? 'scroll to ride ↓' : `${String(scene).padStart(2, '0')} — ${SCENES[scene].label}`}</p>
-        <div className="pointer-events-auto bg-white/80"><SoundToggle /></div>
+        <div className="pointer-events-auto flex items-center gap-1.5 sm:gap-3">
+          {mode !== 'wait' && <VehicleSwitch />}
+          <div className="bg-white/80"><SoundToggle /></div>
+        </div>
       </div>
 
       <ProgressRoad />

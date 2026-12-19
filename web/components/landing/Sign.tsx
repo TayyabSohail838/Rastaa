@@ -5,7 +5,7 @@ import * as THREE from 'three'
 import { clamp, ease, ride, useUI } from '@/lib/ride'
 import { BASE_GOING_YOUR_WAY, FEATURES, SIGN_AHEAD, roadZ, type Scene } from '@/lib/scenes'
 import { FeatureArt, TabIcon } from './FeatureArt'
-import { INK, Inked, LIME, PAPER } from './ink'
+import { INK, Inked, inkMaterial, LIME, PAPER } from './ink'
 import { Label } from './Label'
 
 const W = 4.4
@@ -15,6 +15,10 @@ const SHOW_WITHIN = 46
 /** HTML ignores the scene's fog, so fade it by the same amount as the board it sits on. */
 export const signFade = (d: number) => clamp((62 - d) / 46, 0, 1) * clamp((d - 1.2) / 0.8, 0, 1)
 const TAB_X = -W / 2 + 1.25
+const THIN = 0.045
+const THICK = 0.075
+const inkColor = new THREE.Color(INK)
+const limeColor = new THREE.Color(LIME)
 const board = new THREE.BoxGeometry(W, H, 0.12)
 const tab = new THREE.BoxGeometry(2.15, 0.5, 0.12)
 const post = new THREE.BoxGeometry(0.12, 1.6, 0.12)
@@ -48,6 +52,8 @@ export function Sign({ scene }: { scene: Scene }) {
   const [near, setNear] = useState(false)
   const [hover, setHover] = useState(false)
   const v = useMemo(() => new THREE.Vector3(), [])
+  const outline = useMemo(() => inkMaterial(INK, THIN), [])
+  const glow = useRef(0)
 
   useFrame((_, raw) => {
     const dt = Math.min(raw, 0.033)
@@ -81,7 +87,12 @@ export function Sign({ scene }: { scene: Scene }) {
     const ty = clamp((ride.pointer.ny - v.y) * 1.2, -1, 1) * MAX_TILT * on
     face.current.rotation.y = ease(face.current.rotation.y, tx, dt, 7)
     face.current.rotation.x = ease(face.current.rotation.x, -ty, dt, 7)
-    face.current.position.z = ease(face.current.position.z, hover ? 0.35 : 0, dt, 9)
+
+    // One eased value drives the whole hover, so the lift and the outline move together.
+    const k = (glow.current = ease(glow.current, hover ? 1 : 0, dt, 10))
+    face.current.position.z = k * 0.35
+    outline.color.lerpColors(inkColor, limeColor, k)
+    outline.userData.thickness.value = THIN + (THICK - THIN) * k
 
     const fade = String(signFade(d))
     if (html.current) html.current.style.opacity = fade
@@ -102,9 +113,8 @@ export function Sign({ scene }: { scene: Scene }) {
     if (!shown) leave()
   }, [shown])
 
+  const openCard = () => useUI.getState().set({ card: feature! })
   const open = hover || (near && ride.touch)
-  const ink = hover ? LIME : INK
-  const thickness = hover ? 0.075 : 0.045
   // One sentence per line, one span per word.
   const lines = sign.text.split(/(?<=\.) /).map((l) => l.split(' '))
   const count = lines.flat().length
@@ -115,16 +125,13 @@ export function Sign({ scene }: { scene: Scene }) {
         {[-1, 1].map((k) => <Inked key={k} geometry={post} position={[k * 1.5, 0.7, -0.05]} />)}
         <group position={[0, 2.65, 0]}>
           <group ref={face}>
-            <Inked geometry={board} color={PAPER} ink={ink} thickness={thickness} flat />
-            {feature && <Inked geometry={tab} color="#ffffff" ink={ink} thickness={thickness} flat position={[TAB_X, H / 2 + 0.25, -0.02]} />}
+            <Inked geometry={board} color={PAPER} outline={outline} flat />
+            {feature && <Inked geometry={tab} color="#ffffff" outline={outline} flat position={[TAB_X, H / 2 + 0.25, -0.02]} />}
             {shown && (
-              <Label transform scale={0.25} position={[0, 0, 0.07]} zIndexRange={[30, 10]}>
-                <div ref={html} className="sign" style={{ opacity: 0 }} onPointerEnter={enter} onPointerLeave={leave}>
+              <Label transform scale={0.25} position={[0, 0, 0.07]} zIndexRange={[30, 10]} pointerEvents="none">
+                <div ref={html} className="sign" style={{ opacity: 0 }}>
                   {feature ? (
-                    <button
-                      type="button" tabIndex={-1} className={`folder ${open ? 'open' : ''}`}
-                      onClick={() => useUI.getState().set({ card: feature })}
-                    >
+                    <div className={`folder ${open ? 'open' : ''}`}>
                       <span className="folder-inside">
                         <span className="folder-copy">{FEATURES[feature].copy}</span>
                         <FeatureArt id={feature} className="w-[190px] shrink-0" />
@@ -133,7 +140,7 @@ export function Sign({ scene }: { scene: Scene }) {
                         <FeatureArt id={feature} className="absolute right-9 top-7 w-[250px]" />
                         <span className="sign-text">{sign.text}</span>
                       </span>
-                    </button>
+                    </div>
                   ) : (
                     <div className="flex h-full flex-col justify-center px-12">
                       <p className={`sign-text ${count > 7 ? 'long' : ''}`}>
@@ -161,6 +168,19 @@ export function Sign({ scene }: { scene: Scene }) {
               </Label>
             )}
           </group>
+          {/* What the cursor actually touches. It stays still while the board lifts and tilts, so the hover can't flicker. */}
+          {shown && (
+            <Label transform scale={0.25} position={[0, 0, 0.08]} zIndexRange={[31, 11]}>
+              <div className="sign" onPointerEnter={enter} onPointerLeave={leave}>
+                {feature && (
+                  <>
+                    <button type="button" tabIndex={-1} className="absolute inset-0" onClick={openCard} />
+                    <button type="button" tabIndex={-1} className="absolute bottom-full left-[28px] h-[80px] w-[344px]" onClick={openCard} />
+                  </>
+                )}
+              </div>
+            </Label>
+          )}
         </group>
       </group>
     </group>

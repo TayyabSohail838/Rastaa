@@ -20,7 +20,7 @@ create table auth.users (
   aud text, role text, email text unique, phone text unique,
   encrypted_password text,
   email_confirmed_at timestamptz, phone_confirmed_at timestamptz,
-  raw_app_meta_data jsonb, raw_user_meta_data jsonb,
+  raw_app_meta_data jsonb, raw_user_meta_data jsonb, is_anonymous boolean not null default false,
   created_at timestamptz, updated_at timestamptz,
   confirmation_token text, recovery_token text, email_change_token_new text, email_change text,
   email_change_token_current text, phone_change text, phone_change_token text, reauthentication_token text

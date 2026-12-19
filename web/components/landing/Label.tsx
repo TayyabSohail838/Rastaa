@@ -74,7 +74,10 @@ export function Label({ children, position, scale, transform = false, center = f
   useLayoutEffect(() => {
     const d = dom.current
     if (!d) return
-    d.inner.style.cssText = `position:absolute;pointer-events:${pointerEvents};${!transform && center ? 'transform:translate(-50%,-50%);' : ''}`
+    d.inner.style.position = 'absolute'
+    d.inner.style.pointerEvents = pointerEvents
+    // A `transform` label gets its matrix every frame. Touching it here would make it jump for one frame.
+    if (!transform) d.inner.style.transform = center ? 'translate(-50%,-50%)' : ''
     d.root.render(children)
   })
 

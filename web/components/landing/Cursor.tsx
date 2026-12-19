@@ -1,6 +1,7 @@
 'use client'
 import { useEffect, useRef } from 'react'
 import { ride } from '@/lib/ride'
+import { useTheme } from './theme'
 
 /** The lime arrow, plus a 2D layer for dotted links and speed lines. */
 export function Cursor({ touch }: { touch: boolean }) {
@@ -53,7 +54,7 @@ export function Cursor({ touch }: { touch: boolean }) {
     }
 
     const speedLines = (w: number, h: number) => {
-      ctx.strokeStyle = '#0a0a0a'
+      ctx.strokeStyle = useTheme.getState().night ? '#c9d2f2' : '#0a0a0a'
       ctx.lineWidth = 1.5
       flow += ride.speed * 0.05
       for (let i = 0; i < 26; i++) {

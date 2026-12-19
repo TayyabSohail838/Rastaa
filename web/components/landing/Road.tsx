@@ -4,7 +4,8 @@ import { useFrame, type ThreeEvent } from '@react-three/fiber'
 import * as THREE from 'three'
 import { ride, useUI } from '@/lib/ride'
 import { JUNCTION_Z, ROAD_END_Z, ROAD_WIDTH } from '@/lib/scenes'
-import { INK, PAPER } from './ink'
+import { DAY, NIGHT } from './night'
+import { useTheme } from './theme'
 
 const START_Z = 12
 const GAP = 3.2
@@ -15,15 +16,17 @@ const HALF = ROAD_WIDTH / 2
 const noRaycast = () => null
 
 function Strip({ x, from, to }: { x: number; from: number; to: number }) {
+  const { line } = useTheme((s) => (s.night ? NIGHT : DAY))
   return (
     <mesh rotation-x={-Math.PI / 2} position={[x, 0.012, (from + to) / 2]} raycast={noRaycast}>
       <planeGeometry args={[0.07, from - to]} />
-      <meshBasicMaterial color={INK} />
+      <meshBasicMaterial color={line} />
     </mesh>
   )
 }
 
 export function Road() {
+  const c = useTheme((s) => (s.night ? NIGHT : DAY))
   const dashes = useRef<THREE.InstancedMesh>(null)
   const stretch = useRef(1)
 
@@ -65,7 +68,7 @@ export function Road() {
         onClick={drop} onPointerOver={hover(true)} onPointerOut={hover(false)}
       >
         <planeGeometry args={[ROAD_WIDTH, START_Z - ROAD_END_Z]} />
-        <meshBasicMaterial color={PAPER} />
+        <meshBasicMaterial color={c.road} />
       </mesh>
       {[-HALF, HALF].map((x) => (
         <group key={x}>
@@ -75,11 +78,11 @@ export function Road() {
       ))}
       <mesh rotation-x={-Math.PI / 2} position={[0, 0.012, ROAD_END_Z]} raycast={noRaycast}>
         <planeGeometry args={[ROAD_WIDTH + 0.07, 0.07]} />
-        <meshBasicMaterial color={INK} />
+        <meshBasicMaterial color={c.line} />
       </mesh>
       <instancedMesh ref={dashes} args={[undefined, undefined, COUNT]} raycast={noRaycast}>
         <planeGeometry args={[0.12, 1.5]} />
-        <meshBasicMaterial color={INK} />
+        <meshBasicMaterial color={c.dash} />
       </instancedMesh>
 
       {/* The junction: two branches that leave from under the main road. */}
@@ -87,13 +90,13 @@ export function Road() {
         <group key={s} position={[0, -0.03, JUNCTION_Z]} rotation-y={-s * BRANCH}>
           <mesh rotation-x={-Math.PI / 2} position={[0, 0, -35]} raycast={noRaycast}>
             <planeGeometry args={[ROAD_WIDTH, 70]} />
-            <meshBasicMaterial color={PAPER} />
+            <meshBasicMaterial color={c.road} />
           </mesh>
           {[-HALF, HALF].map((x) => <Strip key={x} x={x} from={0} to={-70} />)}
           {Array.from({ length: 14 }, (_, i) => (
             <mesh key={i} rotation-x={-Math.PI / 2} position={[0, 0.014, -6.5 - i * GAP]} raycast={noRaycast}>
               <planeGeometry args={[0.12, 1.5]} />
-              <meshBasicMaterial color={INK} />
+              <meshBasicMaterial color={c.dash} />
             </mesh>
           ))}
         </group>

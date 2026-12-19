@@ -6,6 +6,7 @@ import { dirname, join } from 'node:path'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const { routes } = JSON.parse(readFileSync(join(root, 'supabase/functions/_shared/demo-routes.json'), 'utf8'))
+const cities = JSON.parse(readFileSync(join(root, 'scripts/city-routes.json'), 'utf8'))
 
 export const DEMO_PASSWORD = 'SaathChalo123!'
 const uid = (n) => `a0000000-0000-4000-8000-${String(n).padStart(12, '0')}`
@@ -19,40 +20,64 @@ export const users = [
   { id: uid(5), email: 'hamza@saathchalo.test',  name: 'Hamza Raza',   gender: 'male' },
   { id: uid(6), email: 'fatima@saathchalo.test', name: 'Fatima Noor',  gender: 'female' },
   { id: uid(7), email: 'ali@saathchalo.test',    name: 'Ali Hassan',   gender: 'male' },
+  // These drive in the other cities.
+  { id: uid(8), email: 'zara@saathchalo.test',    name: 'Zara Siddiqui', gender: 'female' },
+  { id: uid(9), email: 'danish@saathchalo.test',  name: 'Danish Iqbal',  gender: 'male' },
+  { id: uid(10), email: 'mahnoor@saathchalo.test', name: 'Mahnoor Shah', gender: 'female' },
+  { id: uid(11), email: 'omar@saathchalo.test',   name: 'Omar Farooq',   gender: 'male' },
+  { id: uid(12), email: 'iqra@saathchalo.test',   name: 'Iqra Baloch',   gender: 'female' },
+  { id: uid(13), email: 'hassan@saathchalo.test', name: 'Hassan Mirza',  gender: 'male' },
 ]
+// Demo emails can't be real university addresses, so these get their badge from the seed.
+const students = { ayesha: 'LUMS', usman: 'UCP', sana: 'LUMS', fatima: 'LUMS', hamza: 'LUMS', zara: 'NUST', danish: 'NUST', iqra: 'UET', hassan: 'UET' }
+const bios = { ayesha: 'Quiet car, good playlist.', usman: 'Office run, every weekday.', bilal: 'Happy to split fuel.', sana: 'Always on time.', hamza: 'Always a spare helmet.', fatima: 'Morning classes.', ali: 'Evening shift.', zara: 'Happy to split fuel.', danish: 'Cricket after class on Fridays.', mahnoor: 'First month of commuting.', omar: 'Office run, every weekday.', iqra: 'Library opens at eight.', hassan: 'Good company, no loud music.' }
 const U = Object.fromEntries(users.map((u) => [u.email.split('@')[0], u.id]))
 
-// Upcoming trips. Re-run the seed shortly before the demo so departure times are fresh.
-const upcoming = [
-  // driver, route, minutes from now, vehicle, description, seats, women_only
-  ['ayesha', 'johar_liberty',      20, 'car',  'White Suzuki Cultus LEA-2231',   3, false],
-  ['usman',  'expo_mmalam',        25, 'car',  'Silver Toyota Corolla LEC-4410', 3, false],
-  ['bilal',  'thokar_mall',        30, 'car',  'Grey Honda City LED-9087',       2, false],
-  ['sana',   'modeltown_fortress', 35, 'car',  'Red Kia Picanto LEF-1120',       2, true],
-  ['hamza',  'liberty_lums',       15, 'bike', 'Black Honda CG-125',             1, false],
-  ['usman',  'ucp_packages',       40, 'car',  'Silver Toyota Corolla LEC-4410', 3, false],
+// Live posts. refresh_demo() moves them every 10 minutes, so somebody is always leaving soon.
+const posts = [
+  // who, mode, route, part of it (1, 0 = the way back), minutes from now, flex, vehicle, seats, gender, cost, amount, notes
+  ['ayesha', 'going', 'johar_liberty',      0, 1,       25, 30, 'car',  3, 'any',   'free',  null, 'Coming back around six if you need a return ride.'],
+  ['usman',  'going', 'expo_mmalam',        0, 1,       30, 30, 'car',  3, 'any',   'split', null, 'I wait five minutes at the pickup.'],
+  ['bilal',  'going', 'thokar_mall',        0, 1,       35, 30, 'car',  2, 'any',   'split', null, null],
+  ['sana',   'going', 'modeltown_fortress', 0, 1,       40, 30, 'car',  2, 'women', 'free',  null, 'Women only, please.'],
+  ['hamza',  'going', 'liberty_lums',       0, 1,       20, 15, 'bike', 1, 'any',   'free',  null, 'Always a spare helmet.'],
+  ['usman',  'going', 'ucp_packages',       0, 1,       55, 30, 'car',  3, 'any',   'fixed', 150,  null],
+  ['ali',    'need',  'expo_mmalam',        0.25, 0.85, 30, 30, null,   1, 'any',   'split', null, 'One small bag.'],
+  ['hamza',  'need',  'johar_liberty',      0.1, 0.9,   35, 30, null,   1, 'any',   'free',  null, null],
+  ['fatima', 'need',  'thokar_mall',        0.1, 0.9,   35, 30, null,   1, 'any',   'split', null, null],
+  ['bilal',  'going', 'johar_liberty',      1, 0,       35, 30, 'car',  3, 'any',   'split', null, null],
+  ['ali',    'going', 'expo_mmalam',        1, 0,       30, 30, 'car',  3, 'any',   'free',  null, null],
+  ['hamza',  'going', 'thokar_mall',        1, 0,       40, 30, 'car',  2, 'any',   'split', null, null],
+  ['ayesha', 'going', 'modeltown_fortress', 1, 0,       25, 30, 'car',  3, 'any',   'free',  null, null],
 ]
 
-// Completed rides in the past, so the impact panel, points and ratings have data.
+// Two people on every road outside Lahore, one each way.
+const crew = ['zara', 'danish', 'mahnoor', 'omar', 'iqra', 'hassan']
+cities.forEach((r, i) => {
+  posts.push([crew[(2 * i) % 6], 'going', r.key, 0, 1, 30, 30, 'car', 3, 'any', i % 2 ? 'split' : 'free', null, null])
+  posts.push([crew[(2 * i + 1) % 6], 'going', r.key, 1, 0, 30, 30, 'car', 2, 'any', i % 2 ? 'free' : 'split', null, null])
+})
+
+// Finished rides, so ratings, Ride again and the impact numbers have data.
 const history = [
-  // driver, route, days ago, rider, pickup fraction, drop fraction, stars
-  ['ayesha', 'johar_liberty',      1, 'fatima', 0.10, 0.95, 5],
-  ['ayesha', 'johar_liberty',      2, 'sana',   0.05, 0.80, 5],
-  ['usman',  'expo_mmalam',        1, 'ali',    0.20, 0.90, 4],
-  ['usman',  'expo_mmalam',        3, 'bilal',  0.15, 0.70, 5],
-  ['bilal',  'thokar_mall',        2, 'ali',    0.05, 0.85, 4],
-  ['bilal',  'thokar_mall',        4, 'hamza',  0.30, 1.00, 5],
-  ['sana',   'modeltown_fortress', 1, 'fatima', 0.00, 0.75, 5],
-  ['sana',   'modeltown_fortress', 5, 'ayesha', 0.20, 0.95, 5],
-  ['hamza',  'liberty_lums',       3, 'ali',    0.10, 1.00, 4],
-  ['usman',  'ucp_packages',       6, 'hamza',  0.05, 0.60, 5],
+  // driver, rider, route, days ago, rider's part of the route, driver's thumbs up?
+  ['ayesha', 'fatima', 'johar_liberty',      1, 0.1, 0.95, true],
+  ['ayesha', 'fatima', 'johar_liberty',      4, 0.1, 0.95, true],
+  ['ayesha', 'sana',   'johar_liberty',      2, 0.05, 0.8, true],
+  ['usman',  'ali',    'expo_mmalam',        1, 0.2, 0.9,  true],
+  ['usman',  'bilal',  'expo_mmalam',        3, 0.15, 0.7, true],
+  ['bilal',  'ali',    'thokar_mall',        2, 0.05, 0.85, false],
+  ['bilal',  'hamza',  'thokar_mall',        4, 0.3, 1,    true],
+  ['sana',   'fatima', 'modeltown_fortress', 1, 0, 0.75,   true],
+  ['sana',   'ayesha', 'modeltown_fortress', 5, 0.2, 0.95, true],
+  ['hamza',  'ali',    'liberty_lums',       3, 0.1, 1,    true],
 ]
 
 const q = (s) => `'${String(s).replace(/'/g, "''")}'`
 
 const sql = `-- Saath Chalo demo seed. GENERATED by scripts/build-seed.mjs: do not edit by hand.
 -- Safe to re-run: it deletes and recreates only the demo users (@saathchalo.test)
--- and everything that belongs to them. Re-run before the demo to refresh trip times.
+-- and everything that belongs to them. Post times refresh by themselves every 10 minutes.
 -- Demo login (email + password): any of the emails below, password ${DEMO_PASSWORD}
 set search_path = public, extensions;
 
@@ -87,7 +112,7 @@ create temp table demo_routes (
   distance_m int, duration_s int, geom geometry
 );
 insert into demo_routes values
-${routes
+${[...routes, ...cities]
   .map(
     (r) =>
       `  (${q(r.key)}, ${q(r.origin_label)}, ${q(r.dest_label)}, ${r.distance_m}, ${r.duration_s},
@@ -95,86 +120,67 @@ ${routes
   )
   .join(',\n')};
 
--- Upcoming trips
-insert into public.trips (
-  driver_id, driver_gender, origin_label, dest_label, origin, destination, route,
-  route_distance_m, route_duration_s, depart_at, vehicle_type, vehicle_desc,
-  seats_total, seats_available, women_only
-)
-select v.driver_id::uuid, p.gender, r.origin_label, r.dest_label,
-       ST_StartPoint(r.geom)::geography, ST_EndPoint(r.geom)::geography, r.geom::geography,
-       r.distance_m, r.duration_s, now() + make_interval(mins => v.mins),
-       v.vehicle::public.vehicle_t, v.descr, v.seats, v.seats, v.women_only
+-- Profiles
+update public.profiles p set uni = v.uni, bio = v.bio
   from (values
-${upcoming
-  .map(([d, k, m, veh, desc, seats, wo]) => `    (${q(U[d])}, ${q(k)}, ${m}, ${q(veh)}, ${q(desc)}, ${seats}, ${wo})`)
-  .join(',\n')}
-  ) as v(driver_id, route_key, mins, vehicle, descr, seats, women_only)
-  join demo_routes r on r.key = v.route_key
-  join public.profiles p on p.id = v.driver_id::uuid;
+${users.map((u) => { const k = u.email.split('@')[0]; return `    (${q(u.id)}::uuid, ${students[k] ? q(students[k]) : 'null'}, ${q(bios[k])})` }).join(',\n')}
+  ) as v(id, uni, bio) where p.id = v.id;
 
--- Ride history (completed trips, requests, points, ratings)
+update public.profiles set rides_count = 4 + right(id::text, 2)::int, thumbs_total = 12, thumbs_up = 11
+ where id::text ~ '^a0000000-0000-4000-8000-0000000000(08|09|10|11|12|13)$';
+
+-- Live posts
+insert into public.posts (id, user_id, mode, from_label, to_label, from_pt, to_pt, route, distance_m, depart_at, flex_min,
+                          repeat_days, vehicle, seats, pref_gender, cost_type, cost_amount, notes)
+select v.id::uuid, v.who::uuid, v.mode, case when v.a < v.b then r.origin_label else r.dest_label end, case when v.a < v.b then r.dest_label else r.origin_label end, ST_StartPoint(g)::geography, ST_EndPoint(g)::geography, g::geography,
+       ST_Length(g::geography), date_trunc('minute', now()) + make_interval(mins => v.mins), v.flex,
+       '{0,1,2,3,4,5,6}', v.vehicle::public.vehicle_t, v.seats, v.gender, v.cost, v.amount::int, v.notes
+  from (values
+${posts.map(([w, m, k, a, b, mins, flex, veh, seats, g, cost, amt, note], i) => `    (${q(`b0000000-0000-4000-8000-${String(i + 1).padStart(12, '0')}`)}, ${q(U[w])}, ${q(m)}, ${q(k)}, ${a}::float8, ${b}::float8, ${mins}, ${flex}, ${veh ? q(veh) : 'null'}, ${seats}, ${q(g)}, ${q(cost)}, ${amt ?? 'null'}, ${note ? q(note) : 'null'})`).join(',\n')}
+  ) as v(id, who, mode, route_key, a, b, mins, flex, vehicle, seats, gender, cost, amount, notes)
+  join demo_routes r on r.key = v.route_key
+  cross join lateral (select case when v.a < v.b then ST_LineSubstring(r.geom, v.a, v.b) else ST_Reverse(ST_LineSubstring(r.geom, v.b, v.a)) end as g) x;
+-- The demo people answer by themselves. Switch this off before real users travel with the app.
+update public.app_settings set demo_mode = true;
+select public.refresh_demo();
+
+-- Ride history
 do $$
 declare
   h   record;
   s   public.app_settings;
-  tid uuid;
-  rid uuid;
-  pts int;
+  dp  uuid; rp uuid; cid uuid;
+  pts int; at_ timestamptz;
 begin
   select * into s from public.app_settings;
   for h in
-    select v.*, r.geom, r.origin_label, r.dest_label, r.distance_m, r.duration_s, p.gender
+    select v.*, r.geom, r.origin_label, r.dest_label, ST_LineSubstring(r.geom, v.a, v.b) as rg
       from (values
-${history
-  .map(([d, k, days, rider, pf, df, stars]) => `        (${q(U[d])}::uuid, ${q(k)}, ${days}, ${q(U[rider])}::uuid, ${pf}::float8, ${df}::float8, ${stars})`)
-  .join(',\n')}
-      ) as v(driver_id, route_key, days_ago, rider_id, pf, df, stars)
+${history.map(([d, r, k, days, a, b, up]) => `        (${q(U[d])}::uuid, ${q(U[r])}::uuid, ${q(k)}, ${days}, ${a}::float8, ${b}::float8, ${up})`).join(',\n')}
+      ) as v(driver, rider, route_key, days_ago, a, b, up)
       join demo_routes r on r.key = v.route_key
-      join public.profiles p on p.id = v.driver_id
   loop
-    insert into public.trips (
-      driver_id, driver_gender, origin_label, dest_label, origin, destination, route,
-      route_distance_m, route_duration_s, depart_at, vehicle_type, seats_total, seats_available,
-      status, started_at, completed_at, last_location, last_location_at
-    ) values (
-      h.driver_id, h.gender, h.origin_label, h.dest_label,
-      ST_StartPoint(h.geom)::geography, ST_EndPoint(h.geom)::geography, h.geom::geography,
-      h.distance_m, h.duration_s, now() - make_interval(days => h.days_ago),
-      case when h.route_key = 'liberty_lums' then 'bike'::public.vehicle_t else 'car' end,
-      1, 0, 'completed',
-      now() - make_interval(days => h.days_ago),
-      now() - make_interval(days => h.days_ago) + make_interval(secs => h.duration_s),
-      ST_EndPoint(h.geom)::geography,
-      now() - make_interval(days => h.days_ago) + make_interval(secs => h.duration_s)
-    ) returning id into tid;
-
-    insert into public.ride_requests (
-      trip_id, rider_id, pickup_label, dropoff_label, pickup, dropoff,
-      pickup_fraction, drop_fraction, shared_distance_m, status, responded_at, completed_at
-    ) values (
-      tid, h.rider_id, 'Near ' || h.origin_label, 'Near ' || h.dest_label,
-      ST_LineInterpolatePoint(h.geom, h.pf)::geography,
-      ST_LineInterpolatePoint(h.geom, h.df)::geography,
-      h.pf, h.df, round((h.df - h.pf) * h.distance_m)::int, 'completed',
-      now() - make_interval(days => h.days_ago),
-      now() - make_interval(days => h.days_ago) + make_interval(secs => h.duration_s)
-    ) returning id into rid;
-
-    pts := s.points_per_rider + round(s.points_per_km * (h.df - h.pf) * h.distance_m / 1000.0)::int;
-    insert into public.points_ledger (user_id, delta, reason, request_id)
-    values (h.driver_id, pts, 'Shared a free ride', rid);
-    update public.profiles set points = points + pts where id = h.driver_id;
-
-    insert into public.ratings (request_id, rater_id, ratee_id, stars, comment)
-    values (rid, h.rider_id, h.driver_id, h.stars, case when h.stars = 5 then 'Bohat shukriya!' end);
+    at_ := now() - make_interval(days => h.days_ago);
+    insert into public.posts (user_id, mode, from_label, to_label, from_pt, to_pt, route, distance_m, depart_at, flex_min, vehicle, seats, status, created_at)
+    values (h.driver, 'going', h.origin_label, h.dest_label, ST_StartPoint(h.geom)::geography, ST_EndPoint(h.geom)::geography, h.geom::geography,
+            ST_Length(h.geom::geography), at_, 15, case when h.route_key = 'liberty_lums' then 'bike' else 'car' end::public.vehicle_t, 1, 'expired', at_)
+    returning id into dp;
+    insert into public.posts (user_id, mode, from_label, to_label, from_pt, to_pt, route, distance_m, depart_at, flex_min, seats, status, created_at)
+    values (h.rider, 'need', h.origin_label, h.dest_label, ST_StartPoint(h.rg)::geography, ST_EndPoint(h.rg)::geography, h.rg::geography,
+            ST_Length(h.rg::geography), at_, 15, 1, 'expired', at_)
+    returning id into rp;
+    insert into public.connections (room, requester_id, rider_id, driver_id, rider_post, driver_post, seats, vehicle, shared_m, status,
+                                    ride_at, rider_confirmed, driver_confirmed, started, created_at, connected_at, done_at)
+    values (dp, h.rider, h.rider, h.driver, rp, dp, 1, case when h.route_key = 'liberty_lums' then 'bike' else 'car' end::public.vehicle_t,
+            ST_Length(h.rg::geography), 'done', at_, true, true, true, at_ - interval '1 hour', at_ - interval '50 minutes', at_ + interval '30 minutes')
+    returning id into cid;
+    insert into public.ratings (connection_id, rater_id, ratee_id, up, tags)
+    values (cid, h.rider, h.driver, h.up, case when h.up then '{On time}'::text[] else '{Late}'::text[] end);
+    pts := s.points_per_rider + round(s.points_per_km * ST_Length(h.rg::geography) / 1000)::int;
+    insert into public.points_ledger (user_id, delta, reason, connection_id) values (h.driver, pts, 'Shared a ride', cid);
+    update public.profiles set points = points + pts, thumbs_total = thumbs_total + 1, thumbs_up = thumbs_up + h.up::int where id = h.driver;
+    update public.profiles set rides_count = rides_count + 1 where id in (h.driver, h.rider);
   end loop;
-
-  update public.profiles p
-     set rating_avg = agg.a, rating_count = agg.n
-    from (select ratee_id, round(avg(stars), 2) as a, count(*)::int as n
-            from public.ratings group by ratee_id) agg
-   where p.id = agg.ratee_id;
 end;
 $$;
 
@@ -182,4 +188,4 @@ drop table demo_routes;
 `
 
 writeFileSync(join(root, 'supabase/seed.sql'), sql)
-console.log(`seed.sql written: ${users.length} users, ${upcoming.length} upcoming trips, ${history.length} past rides`)
+console.log(`seed.sql written: ${users.length} users, ${posts.length} live posts, ${history.length} past rides`)
