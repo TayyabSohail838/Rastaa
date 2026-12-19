@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import Link from 'next/link'
 import { checkCode, currentRider, logOut, PREVIEW, sendCode, type Gender } from '@/lib/auth'
 import { ride } from '@/lib/ride'
+import { useApp } from '@/lib/store'
 
 type Mode = 'login' | 'signup'
 type Step = 'details' | 'code' | 'done'
@@ -98,6 +99,11 @@ export function AuthForm({ mode }: { mode: Mode }) {
       setError({ field: 'code', text: problem })
     } else {
       setName((await currentRider()) ?? name)
+      // In preview there is no account, so hand the sign-up details to the demo dashboard.
+      if (PREVIEW) {
+        await useApp.persist.rehydrate()
+        useApp.getState().setProfile({ email: email.trim(), ...(signup ? { name: name.trim(), gender } : {}) })
+      }
       setStep('done')
     }
     setBusy(false)
@@ -198,8 +204,8 @@ export function AuthForm({ mode }: { mode: Mode }) {
 
         {step === 'done' && (
           <>
-            <p className="mt-3">{PREVIEW ? 'This was a preview, so no account was made.' : "You're logged in and your email is verified. Booking rides is coming soon."}</p>
-            <Link href="/" className="btn btn-lime mt-6 w-full">Back to the road</Link>
+            <p className="mt-3">{PREVIEW ? 'This is a preview, so no account was made. You can still try everything.' : "You're logged in and your email is verified."}</p>
+            <Link href="/dashboard" className="btn btn-lime mt-6 w-full">Open the map</Link>
             <button type="button" className="text-link mt-3 min-h-11 w-full" onClick={leave}>{PREVIEW ? 'Start over' : 'Log out'}</button>
           </>
         )}

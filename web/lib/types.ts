@@ -1,0 +1,98 @@
+export type Mode = 'need' | 'going'
+export type LatLng = { lat: number; lng: number }
+export type Place = LatLng & { label: string }
+/** [lng, lat], the order GeoJSON and the map use. */
+export type Line = [number, number][]
+export type Gender = 'female' | 'male' | 'other'
+export type Vehicle = 'bike' | 'car'
+export type Flex = 0 | 15 | 30 | 60
+export type Cost = { type: 'free' | 'split' | 'fixed'; amount?: number }
+
+export type Prefs = {
+  gender: 'women' | 'men' | 'any'
+  verifiedOnly: boolean
+  sameUni?: boolean
+  cost: Cost
+}
+
+export type Person = {
+  id: string
+  name: string
+  gender: Gender
+  verified: boolean
+  uni?: string
+  bio: string
+  rides: number
+  thumbsUp: number // percent
+}
+
+export type Post = {
+  id: string
+  userId: string
+  mode: Mode
+  from: Place
+  to: Place
+  time: string // ISO
+  flexMin: Flex
+  repeatDays?: number[] // 0 = Sunday
+  vehicle?: Vehicle // going only
+  seats: number
+  prefs: Prefs
+  notes?: string
+  status: 'live' | 'paused' | 'expired'
+  route: Line
+}
+
+/** Somebody else's post, with who they are. */
+export type Other = { person: Person; post: Post }
+export type Match = Other & { score: number; overlapKm: number; timeGapMin: number; pickupM: number; overlap: Line }
+
+export type ConnStatus = 'sent' | 'received' | 'connected' | 'scheduled' | 'live' | 'done' | 'declined'
+export type Connection = {
+  id: string
+  /** Riders who share one of your trips share its room, so they get one group chat. */
+  room: string
+  mine: Post
+  other: Other
+  status: ConnStatus
+  pickup?: Place
+  time: string
+  youConfirmed?: boolean
+  arrival?: 'here' | 'late'
+  rating?: { up: boolean; tags: string[] }
+}
+
+export type Message = {
+  id: string
+  room: string
+  from: string // person id, 'me' or 'system'
+  at: number
+  text: string
+  kind?: 'pickup' | 'confirm'
+  place?: Place
+}
+
+export type Notice = {
+  id: string
+  at: number
+  kind: 'match' | 'request' | 'accepted' | 'message' | 'reminder' | 'starting' | 'rate'
+  text: string
+  read: boolean
+  open?: PanelRef
+}
+
+export type PanelRef = { kind: 'person'; id: string } | { kind: 'chat'; id: string }
+
+export type Profile = {
+  name: string
+  gender: Gender | null
+  bio: string
+  email: string
+  emailStatus: 'none' | 'pending' | 'verified'
+  uni: string
+  phone: string
+  phoneStatus: 'none' | 'pending' | 'verified'
+  prefs: Prefs
+  places: Place[]
+  emergency: { name: string; phone: string }
+}

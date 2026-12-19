@@ -47,6 +47,17 @@ export async function currentRider(): Promise<string | null> {
   return data.session ? String(data.session.user.user_metadata.full_name ?? '') : null
 }
 
+export type Account = { name: string; email: string; gender: Gender | null }
+
+/** Who is signed in. Null when accounts aren't set up, because then the app runs as a demo. */
+export async function account(): Promise<Account | 'signed-out' | null> {
+  if (!supabase) return null
+  const { data } = await supabase.auth.getSession()
+  const user = data.session?.user
+  if (!user) return 'signed-out'
+  return { name: String(user.user_metadata.full_name ?? ''), email: user.email ?? '', gender: (user.user_metadata.gender as Gender | undefined) ?? null }
+}
+
 export async function logOut() {
   await supabase?.auth.signOut({ scope: 'local' })
 }

@@ -5,6 +5,8 @@
   --color-ink: #0a0a0a;
   --color-lime: #b8e600; /* confirm against the palette card */
   --color-grey: #9a9a9a;
+  --color-mute: #636363; /* grey that stays readable as small text */
+  --color-alert: #ff4d2e;
   --font-display: var(--f-display), 'Arial Black', sans-serif;
   --font-sans: var(--f-body), system-ui, sans-serif;
   --font-mono: var(--f-mono), ui-monospace, monospace;

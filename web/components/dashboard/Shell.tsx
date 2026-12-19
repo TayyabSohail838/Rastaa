@@ -1,0 +1,127 @@
+'use client'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import Link from 'next/link'
+import { usePathname, useRouter } from 'next/navigation'
+import { motion, MotionConfig } from 'motion/react'
+import { account } from '@/lib/auth'
+import { FALLBACK, locate } from '@/lib/places'
+import { useApp } from '@/lib/store'
+import { AppCursor } from './AppCursor'
+import { Icon, type IconName } from './Icons'
+import { LiveMap } from './LiveMap'
+import { MatchesPanel, newPost, TimeSlider } from './MatchesPanel'
+import { Toasts } from './Notifications'
+import { PostModal } from './PostModal/PostModal'
+import { SidePanel } from './SidePanel'
+import { TopBar } from './TopBar'
+import { Lanes } from './ui'
+
+const NAV: [string, string, IconName][] = [['/dashboard', 'Map', 'map'], ['/rides', 'My rides', 'rides'], ['/ride-again', 'Ride again', 'again'], ['/profile', 'Profile', 'profile']]
+
+function LeftRail() {
+  const path = usePathname()
+  return (
+    <nav aria-label="Main" className="float pointer-events-auto absolute z-30 flex max-md:inset-x-0 max-md:bottom-0 max-md:h-[60px] max-md:rounded-none max-md:border-x-0 max-md:border-b-0 md:left-3 md:top-[84px] md:flex-col md:gap-1 md:p-1.5">
+      {NAV.map(([href, label, icon]) => (
+        <Link key={href} href={href} aria-current={path === href ? 'page' : undefined} className="group relative flex items-center justify-center max-md:flex-1 max-md:flex-col max-md:gap-0.5 md:size-[45px]">
+          {path === href && <motion.span layoutId="nav" transition={{ duration: 0.25, ease: 'easeOut' }} className="absolute rounded-xl bg-lime max-md:top-1 max-md:h-7 max-md:w-12 md:inset-0 md:border-[1.5px] md:border-ink" />}
+          <Icon name={icon} className="relative size-[22px]" />
+          <span className="relative text-xs font-medium md:pointer-events-none md:absolute md:left-full md:ml-3 md:rounded-md md:bg-ink md:px-2 md:py-1 md:text-sm md:whitespace-nowrap md:text-white md:opacity-0 md:transition-opacity md:group-hover:opacity-100 md:group-focus-visible:opacity-100">{label}</span>
+        </Link>
+      ))}
+    </nav>
+  )
+}
+
+/** The map stays mounted here, so moving between sections never reloads it. */
+export default function Shell({ children }: { children: ReactNode }) {
+  const path = usePathname()
+  const router = useRouter()
+  const [ready, setReady] = useState(false)
+  const { mode, picking, location, set } = useApp()
+  const started = useRef(false)
+  const onMap = path === '/dashboard'
+
+  useEffect(() => {
+    if (!started.current) {
+      started.current = true
+      void (async () => {
+        await useApp.persist.rehydrate()
+        const who = await account()
+        if (who === 'signed-out') return router.replace('/login')
+        const s = useApp.getState()
+        // A real account always wins over what was typed into the demo.
+        if (who) s.setProfile({ name: who.name || s.profile.name, gender: who.gender ?? s.profile.gender, email: who.email })
+        s.resume()
+        setReady(true)
+        const saved = () => s.profile.places[0] ?? s.posts[0]?.from ?? FALLBACK
+        // If the permission question stays unanswered, show the map anyway.
+        const wait = setTimeout(() => useApp.getState().setCenter(saved(), 'denied'), 8000)
+        const spot = await locate()
+        clearTimeout(wait)
+        useApp.getState().setCenter(spot ?? saved(), spot ? 'ok' : 'denied')
+      })()
+    }
+    const t = setInterval(() => useApp.getState().tick(), 15000)
+    return () => clearInterval(t)
+  }, [router])
+
+  useEffect(() => {
+    if (!picking) return
+    if (path !== '/dashboard') router.push('/dashboard')
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); set({ picking: null }) } }
+    addEventListener('keydown', esc)
+    return () => removeEventListener('keydown', esc)
+  }, [picking, path, router, set])
+
+  if (!ready) return <Splash />
+  return (
+    <MotionConfig reducedMotion="user">
+      <div className="fixed inset-0 overflow-hidden">
+        <LiveMap />
+        <div className="pointer-events-none absolute inset-0 [&>*]:pointer-events-auto">
+          <TopBar />
+          {!picking && (
+            <>
+              <LeftRail />
+              {onMap && <MatchesPanel />}
+              {onMap && location !== 'asking' && (
+                <div className="absolute z-10 max-md:inset-x-3 max-md:top-[82px] md:bottom-[76px] md:left-[446px] md:w-[min(400px,calc(100vw-460px))] lg:bottom-3 lg:w-[min(400px,calc(100vw-650px))]"><TimeSlider /></div>
+              )}
+              {onMap && <button type="button" onClick={newPost} className="abtn lime absolute right-3 z-20 min-h-[52px] px-6 text-base shadow-[0_6px_24px_rgb(10_10_10/0.18)] max-md:hidden md:bottom-3"><Icon name="plus" />{mode === 'need' ? 'Post a request' : 'Post a trip'}</button>}
+              {onMap && <button type="button" onClick={newPost} aria-label={mode === 'need' ? 'Post a request' : 'Post a trip'} className="abtn lime absolute right-3 top-[134px] z-20 min-h-11 px-4 shadow-[0_6px_24px_rgb(10_10_10/0.18)] md:hidden"><Icon name="plus" />Post</button>}
+              {!onMap && children}
+            </>
+          )}
+          {onMap && location === 'denied' && !picking && <NoLocation />}
+          {picking && (
+            <div role="status" className="float absolute left-1/2 top-[84px] z-30 flex w-max max-w-[calc(100vw-24px)] -translate-x-1/2 items-center gap-3 py-2 pl-4 pr-2">
+              <strong>Tap the map where you want to meet</strong><button type="button" className="abtn sm" onClick={() => set({ picking: null })}>Cancel</button>
+            </div>
+          )}
+          <SidePanel />
+        </div>
+        <PostModal />
+        <Toasts />
+        <AppCursor />
+      </div>
+    </MotionConfig>
+  )
+}
+
+function NoLocation() {
+  const [gone, setGone] = useState(false)
+  const posts = useApp((s) => s.posts.length)
+  if (gone || posts) return null
+  return (
+    <div role="status" className="float absolute left-1/2 z-20 flex w-max max-w-[calc(100vw-24px)] -translate-x-1/2 items-center gap-3 py-2 pl-4 pr-2 max-md:top-[190px] md:top-[84px]">
+      <span>We can&apos;t see your location. Set your start point instead.</span>
+      <button type="button" className="abtn sm" onClick={newPost}>Set start</button>
+      <button type="button" aria-label="Dismiss" className="icon-btn size-9" onClick={() => setGone(true)}><Icon name="close" className="size-4" /></button>
+    </div>
+  )
+}
+
+export const Splash = () => (
+  <div className="grid min-h-dvh place-items-center bg-paper"><div className="w-56"><p className="font-display text-3xl">RASTAA</p><Lanes label="Loading the map" /></div></div>
+)
