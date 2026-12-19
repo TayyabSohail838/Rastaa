@@ -3,7 +3,7 @@ import { createClient, type AuthError, type SupabaseClient } from '@supabase/sup
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL
 const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
 
-/** Null until the two keys from `.env.example` are in `web/.env.local`. */
+/** Null until the two keys from `.env.example` are in `.env.local`, at the top of the repo or in `web/`. */
 export const supabase: SupabaseClient | null = url && key ? createClient(url, key) : null
 
 /** With keys the dashboard uses real accounts and data. Without them it runs the demo in `mock.ts`. */
