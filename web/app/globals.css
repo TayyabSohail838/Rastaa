@@ -1,0 +1,111 @@
+@import 'tailwindcss';
+
+@theme {
+  --color-paper: #f4f4f2;
+  --color-ink: #0a0a0a;
+  --color-lime: #b8e600; /* confirm against the palette card */
+  --color-grey: #9a9a9a;
+  --font-display: var(--f-display), 'Arial Black', sans-serif;
+  --font-sans: var(--f-body), system-ui, sans-serif;
+  --font-mono: var(--f-mono), ui-monospace, monospace;
+}
+
+@layer base {
+  body { background: #fff; color: var(--color-ink); font-size: 15px; overflow-x: hidden; }
+  button { cursor: pointer; }
+  :focus-visible { outline: 3px solid var(--color-ink); outline-offset: 3px; }
+}
+
+html.lenis, html.lenis body { height: auto; }
+.lenis.lenis-stopped { overflow: clip; }
+
+/* The lime arrow replaces the system cursor, but only where it can be drawn. */
+.has-arrow, .has-arrow * { cursor: none !important; }
+
+.tag { font-family: var(--font-mono); font-size: 12px; text-transform: uppercase; letter-spacing: 0.02em; white-space: nowrap; }
+
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 26px;
+  border: 2px solid var(--color-ink); border-radius: 999px; background: #fff; font-weight: 600; font-size: 16px;
+  transition: transform 0.2s, background-color 0.2s;
+}
+.btn:hover { transform: translateY(-2px); background: var(--color-paper); }
+.btn:active { transform: translateY(0) scale(0.98); }
+.btn-lime, .btn-lime:hover { background: var(--color-lime); }
+
+/* ---------- intro (about 1.8s) ---------- */
+.wordmark span { display: inline-block; animation: letter 0.6s cubic-bezier(0.3, 1.5, 0.5, 1) both; animation-delay: calc(0.6s + var(--i) * 0.11s); }
+@keyframes letter { from { transform: translateY(-70vh); } }
+.road-cover { animation: uncover 1.1s 0.15s cubic-bezier(0.6, 0, 0.3, 1) both; }
+@keyframes uncover { to { transform: translateY(101%); visibility: hidden; } }
+
+/* ---------- signs: authored at 160px per world unit ---------- */
+.sign { position: relative; width: 704px; height: 400px; user-select: none; }
+.sign-text { font-family: var(--font-display); font-size: 70px; line-height: 1.02; letter-spacing: -0.025em; text-wrap: balance; }
+.sign-text.long { font-size: 54px; }
+/* Words arrive with the board, so a board is never seen empty. */
+.word { display: inline-block; animation: word 0.4s calc(var(--i) * 50ms) cubic-bezier(0.2, 1.3, 0.4, 1) both; }
+@keyframes word { from { opacity: 0; transform: translateY(0.45em); } }
+
+.folder { display: block; width: 100%; height: 100%; text-align: left; overflow: hidden; position: relative; background: #fff; }
+.folder-inside { position: absolute; inset: 152px 0 0; padding: 22px 40px; display: flex; gap: 28px; align-items: center; justify-content: space-between; }
+.folder-copy { font-size: 33px; line-height: 1.25; font-weight: 500; max-width: 400px; }
+.folder-front {
+  position: absolute; inset: 0; background: var(--color-paper); border-bottom: 6px solid var(--color-ink);
+  display: flex; align-items: flex-end; justify-content: space-between; padding: 0 40px 30px;
+  transition: transform 0.55s cubic-bezier(0.3, 1.2, 0.4, 1);
+}
+.folder.open .folder-front { transform: translateY(-62%); }
+.folder-front .sign-text { font-size: 98px; }
+
+.tab-label { display: flex; align-items: center; gap: 14px; font-family: var(--font-mono); font-size: 32px; height: 100%; }
+
+/* ---------- chat ---------- */
+.bubble { font-size: 17px; padding: 11px 18px; border: 2px solid var(--color-ink); border-radius: 22px; background: #fff; white-space: nowrap; transition: opacity 0.4s, transform 0.6s cubic-bezier(0.2, 1.4, 0.4, 1); }
+.bubble.off { opacity: 0; transform: translateY(40px) scale(0.85); }
+
+.pin-card { border: 2px solid var(--color-ink); background: #fff; border-radius: 8px; padding: 6px 10px; animation: pop 0.4s 0.45s cubic-bezier(0.2, 1.5, 0.4, 1) both; }
+@keyframes pop { from { opacity: 0; transform: translateY(12px) scale(0.7); } }
+
+/* ---------- cursor ---------- */
+.ring-pulse { animation: ring 2.4s ease-out infinite; }
+@keyframes ring { from { transform: scale(0.5); opacity: 0.8; } to { transform: scale(1.5); opacity: 0; } }
+
+.overlay { transition: opacity 0.5s, transform 0.7s cubic-bezier(0.2, 1, 0.3, 1), visibility 0.5s; }
+.overlay.off { opacity: 0; transform: translateY(30px); visibility: hidden; }
+
+@media (prefers-reduced-motion: reduce) {
+  .wordmark span, .word, .road-cover, .pin-card, .card-pop, .ring-pulse { animation-duration: 0.01s; animation-delay: 0s; animation-iteration-count: 1; }
+  .bubble, .overlay, .folder-front { transition-duration: 0.01s; transition-delay: 0s; }
+}
+
+.wordmark { --lift: 4vw; font-size: min(22.5vw, 46vh); line-height: 0.72; letter-spacing: -0.045em; }
+.bubble.mine { background: var(--color-lime); }
+.card-pop { animation: pop 0.45s cubic-bezier(0.2, 1.3, 0.4, 1); }
+@media (max-aspect-ratio: 4/5) { .wordmark { --lift: 26vw; } }
+
+/* ---------- login and sign-up: a signboard standing beside the road ---------- */
+.board { position: relative; border: 3px solid var(--color-ink); border-radius: 0 10px 10px 10px; background: var(--color-paper); }
+.board-tab {
+  display: flex; align-items: center; min-height: 46px; padding: 0 22px; margin-right: -3px; border: 3px solid var(--color-ink); border-bottom: 0;
+  border-radius: 10px 10px 0 0; background: #fff; font-family: var(--font-mono); font-size: 15px; transition: background-color 0.2s;
+}
+.board-tab:hover { background: var(--color-lime); }
+.board-tab[aria-current] { background: var(--color-paper); font-weight: 700; position: relative; z-index: 1; margin-bottom: -3px; padding-bottom: 3px; }
+.board-post { width: 14px; border: 3px solid var(--color-ink); border-top: 0; border-bottom: 0; background: #fff; }
+.board-in { animation: board 0.7s cubic-bezier(0.2, 1.25, 0.4, 1) both; }
+@keyframes board { from { opacity: 0; transform: translateY(60px); } }
+
+.field { width: 100%; height: 50px; padding: 0 14px; border: 2px solid var(--color-ink); border-radius: 10px; background: #fff; font-size: 16px; }
+.field::placeholder { color: #6d6d6d; }
+.field:focus-visible, .choice:focus-within, .code:focus-within .code-box.now { outline: 3px solid var(--color-lime); outline-offset: 0; box-shadow: 0 0 0 5px var(--color-ink); }
+.field[aria-invalid='true'] { border-style: dashed; }
+.choice { display: grid; place-items: center; height: 48px; border: 2px solid var(--color-ink); border-radius: 10px; background: #fff; font-weight: 600; cursor: pointer; }
+.choice:has(:checked) { background: var(--color-lime); }
+.code { position: relative; display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
+.code input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: text; font-size: 16px; }
+.code-box { display: grid; place-items: center; height: 60px; border: 2px solid var(--color-ink); border-radius: 10px; background: #fff; font-family: var(--font-mono); font-size: 28px; font-weight: 600; }
+.text-link { font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.text-link:disabled { color: #6d6d6d; text-decoration: none; cursor: default; }
+.btn:disabled { opacity: 0.6; cursor: default; transform: none; }
+@media (prefers-reduced-motion: reduce) { .board-in { animation-duration: 0.01s; } }

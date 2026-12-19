@@ -39,3 +39,17 @@ npm test             # runs migrations + seed + 11 tests in PGlite (in-memory Po
 npm run seed:build   # after editing personas/trips in scripts/build-seed.mjs
 ```
 With Docker installed, `npx supabase start` also runs the full stack locally and applies the migrations and seed automatically.
+
+## Landing page (`web/`)
+Next.js + React Three Fiber, built from [docs/Desgin.md](docs/Desgin.md).
+```bash
+cd web
+npm install
+npm run dev      # http://localhost:3000
+```
+Sign copy and positions live in `web/lib/scenes.ts`; colours are in `web/app/globals.css` and `web/components/landing/ink.tsx`.
+Add `?view=flat` to the URL to preview the version for devices that can't run 3D.
+
+### Log in and sign up
+`/login` and `/signup` use Supabase email codes (no passwords). To switch on real accounts, copy `.env.example` to `web/.env.local`, fill in the two values, and restart `npm run dev`. The email template must show `{{ .Token }}` (setup step 5).
+Without those values, `npm run dev` shows the screens in preview mode: any 6 digits work and nothing is saved. A production build shows "Accounts aren't switched on yet" instead.

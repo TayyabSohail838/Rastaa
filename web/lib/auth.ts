@@ -1,0 +1,52 @@
+import { createClient, type AuthError, type SupabaseClient } from '@supabase/supabase-js'
+
+const url = process.env.NEXT_PUBLIC_SUPABASE_URL
+const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+
+/** Null until the two keys from `.env.example` are in `web/.env.local`. */
+export const supabase: SupabaseClient | null = url && key ? createClient(url, key) : null
+
+/** Without keys, `npm run dev` lets you click through the screens. Nothing is sent or saved. */
+export const PREVIEW = !supabase && process.env.NODE_ENV === 'development'
+
+export type Gender = 'female' | 'male' | 'other'
+export type NewRider = { full_name: string; gender: Gender }
+
+const NOT_CONNECTED = "Accounts aren't switched on yet. Please try again later."
+
+const explain = (e: AuthError, login: boolean) => {
+  if (login && (e.code === 'otp_disabled' || /signups not allowed/i.test(e.message))) return "We can't find an account with that email. Check it, or sign up."
+  if (e.code === 'otp_expired') return 'That code is wrong or has expired. Try again, or send a new one.'
+  if (e.code?.startsWith('over_') || e.status === 429) return 'Too many tries. Wait a minute, then try again.'
+  if (e.name === 'AuthRetryableFetchError') return "We couldn't reach the server. Check your connection and try again."
+  return e.message
+}
+
+/** Each call resolves to an error message, or null when it worked. */
+export async function sendCode(email: string, rider?: NewRider): Promise<string | null> {
+  if (PREVIEW) return null
+  if (!supabase) return NOT_CONNECTED
+  const { error } = await supabase.auth.signInWithOtp({
+    email,
+    options: rider ? { data: rider } : { shouldCreateUser: false },
+  })
+  return error && explain(error, !rider)
+}
+
+export async function checkCode(email: string, token: string): Promise<string | null> {
+  if (PREVIEW) return null
+  if (!supabase) return NOT_CONNECTED
+  const { error } = await supabase.auth.verifyOtp({ email, token, type: 'email' })
+  return error && explain(error, false)
+}
+
+/** Name of the signed-in rider ('' if they have none), or null when signed out. */
+export async function currentRider(): Promise<string | null> {
+  if (!supabase) return null
+  const { data } = await supabase.auth.getSession()
+  return data.session ? String(data.session.user.user_metadata.full_name ?? '') : null
+}
+
+export async function logOut() {
+  await supabase?.auth.signOut({ scope: 'local' })
+}
