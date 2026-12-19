@@ -22,7 +22,7 @@ const NAV: [string, string, IconName][] = [['/dashboard', 'Map', 'map'], ['/ride
 function LeftRail() {
   const path = usePathname()
   return (
-    <nav aria-label="Main" className="float pointer-events-auto absolute z-30 flex max-md:inset-x-0 max-md:bottom-0 max-md:h-[60px] max-md:rounded-none max-md:border-x-0 max-md:border-b-0 md:left-3 md:top-[84px] md:flex-col md:gap-1 md:p-1.5">
+    <nav aria-label="Main" className="float pointer-events-auto absolute z-30 flex max-md:inset-x-0 max-md:bottom-0 max-md:h-[60px] max-md:rounded-none max-md:border-x-0 max-md:border-b-0 md:left-3 md:top-[84px] md:flex-col md:gap-1 md:p-1.5 short:md:left-2 short:md:top-[68px]">
       {NAV.map(([href, label, icon]) => (
         <Link key={href} href={href} aria-current={path === href ? 'page' : undefined} className="group relative flex items-center justify-center max-md:flex-1 max-md:flex-col max-md:gap-0.5 md:size-[45px]">
           {path === href && <motion.span layoutId="nav" transition={{ duration: 0.25, ease: 'easeOut' }} className="absolute rounded-xl bg-lime max-md:top-1 max-md:h-7 max-md:w-12 md:inset-0 md:border-[1.5px] md:border-ink" />}
@@ -45,6 +45,8 @@ export default function Shell({ children }: { children: ReactNode }) {
   const onMap = path === '/dashboard'
   // A tracked ride needs the map, so on phones the list and its controls step aside.
   const tracking = useApp((s) => s.panel?.kind === 'track')
+  // On tablets the side panel and the list don't fit next to each other.
+  const side = useApp((s) => !!s.panel)
 
   useEffect(() => {
     if (!started.current) {
@@ -96,7 +98,7 @@ export default function Shell({ children }: { children: ReactNode }) {
           {!picking && (
             <>
               <LeftRail />
-              <div className={tracking ? 'contents max-md:hidden' : 'contents'}>
+              <div className={tracking ? 'contents max-lg:hidden' : side ? 'contents md:max-lg:hidden' : 'contents'}>
                 {onMap && <MatchesPanel />}
                 {onMap && location !== 'asking' && (
                   <div className="absolute z-10 max-md:inset-x-3 max-md:top-[82px] md:bottom-[76px] md:left-[446px] md:w-[min(400px,calc(100vw-460px))] lg:bottom-3 lg:w-[min(400px,calc(100vw-650px))]"><TimeSlider /></div>

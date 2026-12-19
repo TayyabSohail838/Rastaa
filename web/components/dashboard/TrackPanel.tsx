@@ -83,7 +83,7 @@ export function TrackPanel({ room }: { room: string }) {
   const sending = sharing?.room === room ? sharing : null
 
   return (
-    <div className="flex min-h-0 grow flex-col">
+    <div className="flex min-h-0 grow flex-col short:min-h-max">
       <div className="scroll-slim min-h-0 grow space-y-5 overflow-y-auto px-4 pb-4">
         <div className="flex items-center gap-3">
           <div className="flex -space-x-3">{conns.map((c) => <Avatar key={c.id} name={c.other.person.name} />)}</div>

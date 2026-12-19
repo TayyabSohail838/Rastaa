@@ -193,7 +193,7 @@ export function LiveMap() {
       <Map
         ref={ref} mapStyle={MAP_STYLE} initialViewState={{ longitude: start.lng, latitude: start.lat, zoom: 13 }}
         dragRotate={false} pitchWithRotate={false} touchPitch={false} attributionControl={{ compact: true }}
-        onLoad={(e) => { tint(e.target); quicken(e.target); setReady(true); setFailed(false) }} onIdle={readAreas}
+        onLoad={(e) => { tint(e.target); quicken(e.target); if (innerWidth < 768) e.target.getContainer().querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show'); setReady(true); setFailed(false) }} onIdle={readAreas}
         onError={() => { if (!ready) setFailed(true) }}
         onZoom={(e) => { const z = Math.round(e.viewState.zoom * 4) / 4; if (z !== zoom) setZoom(z) }}
         onClick={(e) => void pick(e.lngLat)}

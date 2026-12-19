@@ -61,7 +61,7 @@ function Chips() {
     ['car', 'Car', mode === 'need'], ['free', 'Free', true], ['split', 'Split fuel', true],
   ]
   return (
-    <div className="no-bar -mx-4 flex gap-1.5 overflow-x-auto px-4 py-1" role="group" aria-label="Filters">
+    <div className="no-bar -mx-4 flex shrink-0 gap-1.5 overflow-x-auto px-4 py-1" role="group" aria-label="Filters">
       {chips.filter((c) => c[2]).map(([id, label]) => (
         <button key={id} type="button" aria-pressed={filters.includes(id)} className="chip" onClick={() => set({ filters: filters.includes(id) ? filters.filter((f) => f !== id) : [...filters, id] })}>{label}</button>
       ))}
@@ -98,7 +98,7 @@ export function MatchesPanel() {
   const { location, mode, sort, filters, leavingBy, set } = useApp()
   const { mine, matches: all } = useView()
   const { matches, others } = useShown()
-  const [open, setOpen] = useState(() => innerWidth >= 768)
+  const [open, setOpen] = useState(() => innerWidth >= 768 && innerHeight > 500)
   const asking = location === 'asking'
   const count = mine ? matches.length : others.length
   const title = mine ? 'going your way' : mode === 'need' ? 'drivers nearby' : 'riders nearby'
@@ -108,7 +108,7 @@ export function MatchesPanel() {
   return (
     <motion.section
       aria-label={mine ? 'Going your way' : 'People nearby'} initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.25, ease: 'easeOut' }}
-      className="float pointer-events-auto absolute z-20 flex flex-col max-md:z-[25] max-md:inset-x-0 max-md:bottom-[60px] max-md:rounded-b-none max-md:border-x-0 max-md:border-b-0 md:bottom-3 md:left-[84px] md:w-[350px]"
+      className="float pointer-events-auto absolute z-20 flex flex-col max-md:z-[25] max-md:inset-x-0 max-md:bottom-[60px] max-md:rounded-b-none max-md:border-x-0 max-md:border-b-0 max-md:max-h-[calc(100dvh-134px)] md:bottom-3 md:left-[84px] md:max-h-[calc(100dvh-96px)] md:w-[350px] short:md:bottom-2 short:md:left-[76px] short:md:max-h-[calc(100dvh-76px)]"
     >
       <motion.button
         type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="flex w-full shrink-0 touch-none items-center justify-between gap-3 px-4 pb-2 pt-3 text-left max-md:pt-5"
@@ -123,7 +123,7 @@ export function MatchesPanel() {
       </motion.button>
 
       {asking ? <div className="px-4 pb-3"><Lanes label="Finding people near you" /></div> : (
-        <div className={`min-h-0 px-4 pb-4 ${open ? '' : 'md:hidden'}`}>
+        <div className={`flex min-h-0 flex-col px-4 pb-4 short:overflow-y-auto ${open ? '' : 'md:hidden short:hidden'}`}>
           {!mine && (
             <div className="mb-3 flex items-center justify-between gap-3 rounded-xl bg-paper p-3">
               <p className="font-display text-lg leading-tight">Where are you headed?</p>
@@ -142,7 +142,7 @@ export function MatchesPanel() {
               <Chips />
             </>
           )}
-          <div className={`scroll-slim -mx-1 mt-2 space-y-2.5 px-1 ${open ? 'max-h-[min(46vh,460px)] overflow-y-auto' : ''}`}>
+          <div className={`scroll-slim -mx-1 mt-2 min-h-0 space-y-2.5 px-1 short:shrink-0 ${open ? 'max-h-[min(46vh,460px)] overflow-y-auto short:max-h-none short:overflow-visible' : ''}`}>
             {(open ? list : list.slice(0, 1)).map((o) => 'score' in o
               ? <MatchCard key={o.post.id} other={o} score={(o as Match).score} pickup={(o as Match).pickupM} />
               : <MatchCard key={o.post.id} other={o} />)}

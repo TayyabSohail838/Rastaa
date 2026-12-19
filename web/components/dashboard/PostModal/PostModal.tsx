@@ -180,27 +180,27 @@ function Popup({ draft }: { draft: Draft }) {
     )
 
   return (
-    <motion.div className="fixed inset-0 z-[60] grid place-items-center md:p-6" initial="hide" animate="show" exit="gone">
+    <motion.div className="fixed inset-0 z-[60] grid place-items-center md:p-6 short:md:p-2" initial="hide" animate="show" exit="gone">
       <motion.div aria-hidden variants={{ hide: { opacity: 0 }, show: { opacity: 1 }, gone: { opacity: 0 } }} transition={{ duration: 0.25 }} className="absolute inset-0 bg-white/70" onClick={leave} />
       <motion.div
         ref={box} role="dialog" aria-modal tabIndex={-1} aria-labelledby="post-title"
         variants={{ hide: { opacity: 0, y: 24 }, show: { opacity: 1, y: 0 }, gone: busy ? { opacity: 0, scale: 0.04, borderRadius: 400, backgroundColor: '#b8e600' } : { opacity: 0, y: 24 } }}
         transition={{ duration: busy ? 0.4 : 0.25, ease: 'easeOut' }}
-        className="float relative flex w-full flex-col outline-none max-md:h-dvh max-md:rounded-none max-md:border-0 md:max-h-[calc(100dvh-48px)] md:w-[500px]"
+        className="float relative flex w-full flex-col outline-none max-md:h-dvh max-md:rounded-none max-md:border-0 md:max-h-[calc(100dvh-48px)] md:w-[500px] short:md:max-h-[calc(100dvh-16px)]"
       >
         <div className="flex shrink-0 items-center justify-between pl-5 pr-2 pt-3">
           <p className="text-sm font-semibold text-mute">{draft.direct ? `Ride again with ${draft.direct.name}` : `${draft.edit ? 'Edit' : 'Post'} ${v.mode === 'need' ? 'a request' : 'a trip'}`}</p>
           <button type="button" aria-label="Close" className="icon-btn" onClick={leave}><Icon name="close" className="size-[18px]" /></button>
         </div>
         <div className="shrink-0 px-5"><RoadProgress step={step} /></div>
-        <div className="scroll-slim min-h-0 grow overflow-y-auto px-5 pb-5 pt-3 md:min-h-[440px]">
+        <div className="scroll-slim min-h-0 grow overflow-y-auto px-5 pb-5 pt-3 md:min-h-[440px] short:md:min-h-0">
           <h2 ref={title} id="post-title" tabIndex={-1} className="mb-5 font-display text-[28px] leading-none tracking-tight outline-none">{STEPS[step]}</h2>
           {pick
             ? <PickMap key={pick} start={v[pick] ?? v.from ?? center} what={pick === 'from' ? 'your start' : 'your destination'} onCancel={() => setPick(null)} onPick={(p) => { setText({ ...text, [pick]: p.label }); form.setValue(pick, p, { shouldDirty: true }); form.clearErrors(pick); setPick(null) }} />
             : [where, when, details, prefs, <Ticket key="t" v={v} />][step]}
         </div>
         {!pick && (
-          <div className="flex shrink-0 items-center gap-2 border-t-[1.5px] border-ink p-4">
+          <div className="flex shrink-0 items-center gap-2 border-t-[1.5px] border-ink p-4 short:p-2">
             {asking ? (
               <div role="alertdialog" aria-label="Discard draft?" className="flex w-full flex-wrap items-center justify-between gap-2">
                 <strong>Discard this draft?</strong>

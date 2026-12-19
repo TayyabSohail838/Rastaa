@@ -1,5 +1,8 @@
 @import 'tailwindcss';
 
+/* A phone on its side, or a very low window. */
+@custom-variant short (@media (max-height: 500px));
+
 @theme {
   --color-paper: #f4f4f2;
   --color-ink: #0a0a0a;

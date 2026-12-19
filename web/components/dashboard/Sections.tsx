@@ -20,7 +20,7 @@ import { Avatar, Choice, Verified } from './ui'
 export const Section = ({ title, children }: { title: string; children: ReactNode }) => (
   <motion.main
     initial={{ opacity: 0, x: -24 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.25, ease: 'easeOut' }}
-    className="float scroll-slim absolute z-20 overflow-y-auto p-4 max-md:inset-x-0 max-md:bottom-[60px] max-md:top-[74px] max-md:rounded-none max-md:border-x-0 md:bottom-3 md:left-[84px] md:top-[84px] md:w-[min(520px,calc(100vw-100px))] md:p-6"
+    className="float scroll-slim absolute z-20 overflow-y-auto p-4 max-md:inset-x-0 max-md:bottom-[60px] max-md:top-[74px] max-md:rounded-none max-md:border-x-0 md:bottom-3 md:left-[84px] md:top-[84px] md:w-[min(520px,calc(100vw-100px))] short:md:bottom-2 short:md:left-[76px] short:md:top-[68px] md:p-6"
   >
     <h1 className="mb-4 font-display text-[32px] leading-none tracking-tight">{title}</h1>
     {children}

@@ -91,7 +91,7 @@ export function TopBar() {
   const [q, setQ] = useState('')
   const leave = useLogOut()
   return (
-    <header className="float absolute inset-x-3 top-3 z-30 flex h-[60px] items-center gap-3 px-2 sm:pl-4">
+    <header className="float absolute inset-x-3 top-3 z-30 flex h-[60px] items-center gap-3 px-2 sm:pl-4 short:inset-x-2 short:top-2 short:h-[52px]">
       <Link href="/dashboard" aria-label="Rastaa, map" className="font-display text-xl tracking-tight max-sm:text-[15px]">RASTAA</Link>
       <div className="md:absolute md:left-1/2 md:-translate-x-1/2"><ModeToggle /></div>
       <div className="ml-auto flex items-center gap-1">

@@ -117,7 +117,7 @@ export function ChatPanel({ room }: { room: string }) {
       </div>
 
       {open ? (
-        <div className="shrink-0 border-t-[1.5px] border-ink p-3">
+        <div className="shrink-0 border-t-[1.5px] border-ink p-3 short:max-h-28 short:overflow-y-auto short:pb-0">
           {canConfirm && <button type="button" className="abtn lime mb-2 w-full" onClick={() => confirm(room)}>Confirm ride</button>}
           {live && <TrackButton room={room} className="lime mb-2 w-full" />}
           {live && (
@@ -131,7 +131,7 @@ export function ChatPanel({ room }: { room: string }) {
             <button type="button" className="chip" onClick={() => set({ picking: room })}><Icon name="pin" className="size-4" />Suggest pickup point</button>
             {QUICK.map((q) => <button key={q} type="button" className="chip" onClick={() => send(room, q)}>{q}</button>)}
           </div>
-          <form onSubmit={submit} className="flex gap-2">
+          <form onSubmit={submit} className="flex gap-2 short:sticky short:bottom-0 short:bg-white short:py-1">
             <input className="input" aria-label="Message" placeholder="Message" maxLength={500} autoComplete="off" value={text} onChange={(e) => setText(e.target.value)} />
             <button type="submit" aria-label="Send" disabled={!text.trim()} className="abtn lime size-[46px] shrink-0 p-0"><Icon name="send" /></button>
           </form>
