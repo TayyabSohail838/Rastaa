@@ -44,12 +44,14 @@ export function PlaceInput({ id, label, hideLabel, placeholder, value, text, onT
   const hits = searching ? (result.q === q ? result.hits : []) : own
   const note = !searching ? null : result.q !== q ? 'Searching…' : result.failed ? "Search isn't answering. Try again, or pick on the map." : hits.length ? null : 'No place found. Try another spelling.'
   const show = open && (hits.length > 0 || !!note)
+  useEffect(() => { if (show) document.getElementById(`${id}-${at}`)?.scrollIntoView({ block: 'nearest' }) }, [show, at, id])
   const pick = (h: Hit) => { onPick({ label: h.label, lat: h.lat, lng: h.lng }); setOpen(false) }
 
   return (
     <div className="relative w-full">
       <label htmlFor={id} className={hideLabel ? 'sr-only' : 'mb-1.5 block font-semibold'}>{label}</label>
-      <Icon name="search" className="pointer-events-none absolute bottom-[14px] left-3.5 size-[18px]" />
+      <div className="relative">
+      <Icon name="search" className="pointer-events-none absolute left-3.5 top-[14px] size-[18px]" />
       <input
         id={id} className="input pl-10" autoComplete="off" spellCheck={false} placeholder={placeholder} value={text}
         role="combobox" aria-expanded={show} aria-controls={`${id}-list`} aria-autocomplete="list" aria-activedescendant={show && hits[at] ? `${id}-${at}` : undefined}
@@ -72,7 +74,7 @@ export function PlaceInput({ id, label, hideLabel, placeholder, value, text, onT
         }}
       />
       {show && (
-        <div className="float absolute inset-x-0 top-full z-50 mt-1.5 overflow-hidden p-1" onPointerDown={(e) => e.preventDefault()}>
+        <div className="float scroll-slim absolute inset-x-0 top-full z-50 mt-1.5 max-h-[188px] overflow-y-auto p-1" onPointerDown={(e) => e.preventDefault()}>
           {note && <p role="status" className="px-3 py-2 text-mute">{note}</p>}
           <ul id={`${id}-list`} role="listbox" aria-label={label}>
             {hits.map((h, i) => (
@@ -87,6 +89,7 @@ export function PlaceInput({ id, label, hideLabel, placeholder, value, text, onT
           </ul>
         </div>
       )}
+      </div>
       {error && <p id={`${id}-error`} role="alert" className="mt-1.5 text-sm font-medium text-[#b62a10]">{error}</p>}
     </div>
   )

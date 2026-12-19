@@ -10,6 +10,7 @@ import { Arrow, Icon } from './Icons'
 import { newPost } from './MatchesPanel'
 import { PlaceInput } from './PlaceInput'
 import { PrefFields } from './PostModal/PrefFields'
+import { useLogOut } from './TopBar'
 import { Avatar, Choice, Verified } from './ui'
 
 /** A section slides over the left of the map. The map stays visible beside it. */
@@ -260,14 +261,15 @@ function Places() {
 export function ProfilePage() {
   const { profile: p, conns, blocked, setProfile, set } = useApp()
   const done = conns.filter((c) => c.status === 'done')
-  const rated = done.filter((c) => c.rating)
-  const up = rated.length ? Math.round((rated.filter((c) => c.rating!.up).length / rated.length) * 100) : null
+  const rated = done.filter((c) => c.theirs)
+  const up = rated.length ? Math.round((rated.filter((c) => c.theirs === 'up').length / rated.length) * 100) : null
+  const leave = useLogOut()
   const contact = (x: Partial<Profile['emergency']>) => setProfile({ emergency: { ...p.emergency, ...x } })
   return (
     <Section title="Profile">
       <div className="mb-5 flex items-center gap-4">
         <Avatar name={p.name || 'You'} className="size-16 text-3xl" />
-        <div className="min-w-0"><p className="flex items-center gap-2 text-xl font-semibold"><span className="truncate">{p.name || 'Add your name'}</span><Verified person={{ verified: p.emailStatus === 'verified', uni: p.uni }} /></p><p className="text-mute">{plural(done.length, 'ride')} completed{up !== null && ` · you rated ${up}% 👍`}</p></div>
+        <div className="min-w-0"><p className="flex items-center gap-2 text-xl font-semibold"><span className="truncate">{p.name || 'Add your name'}</span><Verified person={{ verified: p.emailStatus === 'verified', uni: p.uni }} /></p><p className="text-mute">{plural(done.length, 'ride')} completed{up !== null && ` · 👍 ${up}%`}</p></div>
       </div>
       <div className="mb-5 space-y-4">
         <label className="block font-medium">Name<input className="input mt-1.5 font-normal" maxLength={60} autoComplete="name" value={p.name} onChange={(e) => setProfile({ name: e.target.value })} /></label>
@@ -298,6 +300,7 @@ export function ProfilePage() {
         <p className="mb-2 mt-5 font-medium">Blocked people</p>
         {blocked.length ? blocked.map((b) => <p key={b.id} className="flex min-h-11 items-center justify-between">{b.name}<button type="button" className="abtn sm" onClick={() => set({ blocked: blocked.filter((x) => x.id !== b.id) })}>Unblock</button></p>) : <p className="text-mute">You haven&apos;t blocked anyone.</p>}
       </Block>
+      <div className="border-t-[1.5px] border-ink pt-5"><button type="button" className="abtn" onClick={() => void leave()}>Log out</button></div>
     </Section>
   )
 }

@@ -30,11 +30,13 @@ export function Choice<T extends string | number>({ label, value, options, onCha
   options: { value: T; label: string; disabled?: boolean }[]
   onChange: (v: T) => void
 }) {
+  // With nothing chosen yet, Tab still has to land on something.
+  const tabStop = options.some((o) => o.value === value) ? value : options.find((o) => !o.disabled)?.value
   return (
     <div role="radiogroup" aria-label={label} className="flex flex-wrap gap-2">
       {options.map((o) => (
         <button
-          key={o.value} type="button" role="radio" aria-checked={o.value === value} disabled={o.disabled} tabIndex={o.value === value ? 0 : -1}
+          key={o.value} type="button" role="radio" aria-checked={o.value === value} disabled={o.disabled} tabIndex={o.value === tabStop ? 0 : -1}
           className="chip min-h-10 px-4 text-sm" onClick={() => onChange(o.value)}
           onKeyDown={(e) => {
             const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]

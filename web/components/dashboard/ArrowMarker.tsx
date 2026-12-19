@@ -8,7 +8,7 @@ import { useApp } from '@/lib/store'
 import type { LatLng, Other } from '@/lib/types'
 import { Arrow, Icon } from './Icons'
 
-const fade = { initial: { opacity: 0 }, animate: { opacity: 1 }, transition: { duration: 0.3 } }
+const fade = { initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0 }, transition: { duration: 0.3 } }
 
 type Props = { other: Other; matched: boolean; focused: boolean; isNew: boolean; onOpen: (id: string) => void }
 

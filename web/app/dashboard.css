@@ -56,10 +56,15 @@ textarea.input { padding-block: 10px; resize: none; }
 .app-arrow :is(input, textarea) { cursor: auto !important; }
 
 .maplibregl-map { font: inherit; }
-@media (max-width: 767px) { .live-map .maplibregl-ctrl-bottom-right { bottom: 150px; } }
 @media (prefers-reduced-motion: reduce) {
   .lane, .arrive, .bump, .ripple::after { animation: none; }
   .ripple::after { display: none; }
   .lean { transition: none; }
 }
 }
+
+/* The map credit has to stay readable, so it keeps clear of the Post button and the phone sheet.
+   Outside the layer, because MapLibre's own CSS would win over anything in it. */
+@media (min-width: 768px) { .live-map .maplibregl-ctrl-bottom-right { bottom: 64px; } }
+@media (min-width: 1440px) { .live-map .maplibregl-ctrl-bottom-right { bottom: 4px; right: 190px; } }
+@media (max-width: 767px) { .live-map .maplibregl-ctrl-bottom-right { inset: 130px auto auto 2px; max-width: calc(100vw - 130px); } }

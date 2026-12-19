@@ -88,6 +88,8 @@ const uid = () => `${Date.now().toString(36)}${(++n).toString(36)}`
 const OPEN = ['sent', 'received', 'connected', 'scheduled', 'live']
 const SEATED = ['connected', 'scheduled', 'live']
 const START_WITH = 5
+/** A ride nobody finished is closed this long after it started. */
+const CLOSE_AFTER = 120
 
 export const useApp = create<App>()(
   persist(
@@ -102,10 +104,18 @@ export const useApp = create<App>()(
       const say = (m: Omit<Message, 'id' | 'at'>) => set((s) => ({ messages: [...s.messages, { ...m, id: uid(), at: Date.now() }] }))
       const notify = (kind: Notice['kind'], text: string, open?: PanelRef) => {
         const p = get().panel
-        if (open?.kind === 'chat' && p?.kind === 'chat' && p.id === open.id) return // already looking at it
+        const looking = !!open && p?.kind === open.kind && p.id === open.id
+        if (looking && open.kind === 'chat') return // the chat itself shows it
         const note: Notice = { id: uid(), at: Date.now(), kind, text, open, read: false }
         set((s) => ({ notices: [note, ...s.notices].slice(0, 40) }))
-        get().toast(text, kind, open)
+        if (!looking) get().toast(text, kind, open)
+      }
+      /** Ends these rides and asks you to rate each person. */
+      const close = (done: Connection[]) => {
+        patch((c) => done.some((d) => d.id === c.id), { status: 'done', theirs: 'up' })
+        // A one-time post has done its job. Repeating ones stay up for the next day.
+        set((s) => ({ posts: s.posts.map((p) => (!p.repeatDays?.length && done.some((c) => c.mine.id === p.id) ? { ...p, status: 'expired' } : p)) }))
+        for (const c of done) notify('rate', `How was the ride with ${c.other.person.name}?`, { kind: 'person', id: c.other.post.id })
       }
       const seatsLeft = (p: Post) => p.seats - get().conns.filter((c) => c.mine.id === p.id && SEATED.includes(c.status)).length
       const theyReply = (room: string, text: string, ms = 1600) => later(ms, () => {
@@ -163,6 +173,8 @@ export const useApp = create<App>()(
             posts: edit ? s.posts.map((x) => (x.id === edit ? post : x)) : [post, ...s.posts],
             mode: post.mode, active: { ...s.active, [post.mode]: id }, draft: null, fresh: id, panel: null, found: null, leavingBy: 180, filters: [],
             arrived: { ...s.arrived, [id]: START_WITH },
+            // People you already talk to see the edited post too. A time you agreed on stays as it is.
+            conns: s.conns.map((c) => (c.mine.id !== edit || c.status === 'done' ? c : { ...c, mine: post, time: post.mode === 'going' && !SEATED.includes(c.status) ? post.time : c.time })),
           }))
           if (direct) {
             const c = join(post, sameRoute(post, direct), 'sent')
@@ -222,7 +234,7 @@ export const useApp = create<App>()(
           theyReply(room, 'That spot works for me.')
         },
         setTime: (room, time) => {
-          patch((c) => c.room === room && SEATED.includes(c.status), { time })
+          patch((c) => c.room === room && SEATED.includes(c.status), { time, started: false })
           say({ room, from: 'system', text: `You moved the ride to ${clock(time)}` })
           theyReply(room, 'New time is fine.')
         },
@@ -244,12 +256,16 @@ export const useApp = create<App>()(
           get().send(room, arrival === 'here' ? "I'm here" : 'Running late, sorry')
         },
         finish: (room) => {
-          const first = get().conns.find((c) => c.room === room && c.status === 'live')
-          if (!first) return
-          patch((c) => c.room === room && c.status === 'live', { status: 'done' })
-          set({ panel: { kind: 'person', id: first.other.post.id } })
+          const done = get().conns.filter((c) => c.room === room && c.status === 'live')
+          if (!done.length) return
+          set({ panel: { kind: 'person', id: done[0].other.post.id } })
+          close(done)
         },
-        rate: (id, up, tags) => patch((c) => c.id === id, { rating: { up, tags } }),
+        rate: (id, up, tags) => {
+          patch((c) => c.id === id, { rating: { up, tags } })
+          const post = get().conns.find((c) => c.id === id)?.other.post.id
+          set((s) => ({ notices: s.notices.map((x) => (x.kind === 'rate' && x.open?.id === post ? { ...x, read: true } : x)) }))
+        },
         block: (id, name) => set((s) => ({
           blocked: [...s.blocked.filter((b) => b.id !== id), { id, name }],
           conns: s.conns.filter((c) => c.other.person.id !== id || c.status === 'done'),
@@ -274,11 +290,14 @@ export const useApp = create<App>()(
           for (const c of get().conns) {
             const left = (Date.parse(c.time) - now) / 60000
             const open = { kind: 'chat', id: c.room } as const
-            if (c.status === 'scheduled' && left <= 30) {
-              patch((x) => x.id === c.id, { status: 'live' })
-              if (!told.has(c.room)) notify('reminder', `Your ride with ${c.other.person.name} is at ${clock(c.time)}`, open)
-              told.add(c.room)
-            }
+            const running = c.status === 'scheduled' || c.status === 'live'
+            if (!running || left > 30) continue
+            if (left <= -CLOSE_AFTER) { close([c]); continue }
+            const starts = left <= 0 && !c.started
+            if (c.status === 'live' && !starts) continue
+            patch((x) => x.id === c.id, { status: 'live', started: left <= 0 })
+            if (!told.has(c.room)) notify(starts ? 'starting' : 'reminder', starts ? `Your ride with ${c.other.person.name} is starting` : `Your ride with ${c.other.person.name} is at ${clock(c.time)}`, open)
+            told.add(c.room)
           }
         },
         resume: () => {
@@ -293,7 +312,12 @@ export const useApp = create<App>()(
     },
     {
       name: 'rastaa-demo',
-      version: 1,
+      version: 2,
+      // Version 1 gave old rides the same post id as people on the map now, so Connect opened the old ride.
+      migrate: (old) => {
+        const s = old as Saved
+        return { ...s, conns: s.conns.map((c) => (c.id.startsWith('past-') ? { ...c, theirs: 'up', other: { ...c.other, post: { ...c.other.post, id: c.id } } } : c)) }
+      },
       storage: createJSONStorage(() => localStorage),
       skipHydration: true,
       partialize: ({ mode, posts, active, conns, messages, notices, blocked, profile, seeded }): Saved => ({ mode, posts, active, conns, messages, notices, blocked, profile, seeded }),

@@ -2,6 +2,7 @@
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Map, { Marker, type MapRef } from 'react-map-gl/maplibre'
+import { AnimatePresence } from 'motion/react'
 import '@/lib/maplibre'
 import { learnAreas } from '@/lib/area'
 import { bearing, overlap } from '@/lib/geo'
@@ -24,6 +25,9 @@ export function tint(map: ReturnType<MapRef['getMap']>) {
   paint('park', 'fill-color', '#ebebe7')
   for (const id of ['water_name_point_label', 'water_name_line_label']) paint(id, 'text-color', '#6d6d6d')
 }
+
+/** On phones the list covers the lower half, so aim a little above it. */
+const aim = (): [number, number] => [0, innerWidth < 768 ? -70 : 0]
 
 /** People closer than this many pixels share one circle. */
 const GAP = 44
@@ -92,11 +96,11 @@ export function LiveMap() {
 
   // Camera.
   useEffect(() => {
-    if (location === 'ok' && ready) ref.current?.flyTo({ center: [center.lng, center.lat], zoom: 13, duration: 900 })
+    if (location === 'ok' && ready) ref.current?.flyTo({ center: [center.lng, center.lat], zoom: 13, offset: aim(), duration: 900 })
   }, [center, location, ready])
   useEffect(() => {
     if (!fly || !ready) return
-    ref.current?.flyTo({ center: [fly.lng, fly.lat], zoom: fly.zoom ?? 14, duration: 900 })
+    ref.current?.flyTo({ center: [fly.lng, fly.lat], zoom: fly.zoom ?? 14, offset: aim(), duration: 900 })
     set({ fly: null })
   }, [fly, ready, set])
   useEffect(() => {
@@ -164,9 +168,12 @@ export function LiveMap() {
         onClick={(e) => void pick(e.lngLat)}
       >
         <RouteLayer mine={mine?.route ?? NONE} fresh={!!mine && fresh === mine.id} theirs={theirs} shared={shared} />
+        {/* Arrows that leave fade out: time slider, mode switch, filters, expired posts. */}
+        <AnimatePresence>
         {groups.map((g) => g.length > 1
           ? <ClusterMarker key={g.map((o) => o.post.id).join()} at={g[0].post.from} count={g.length} onOpen={() => ref.current?.flyTo({ center: [g[0].post.from.lng, g[0].post.from.lat], zoom: Math.min(17, zoom + 2) })} />
           : <PersonMarker key={g[0].post.id} other={g[0]} matched={matches.some((m) => m.post.id === g[0].post.id)} focused={focus === g[0].post.id} isNew={isNew(g[0])} onOpen={open} />)}
+        </AnimatePresence>
         {you && <YouMarker at={you} turn={mine ? bearing(mine.from, mine.to) : 0} />}
         {mine && (
           <Marker key={mine.id} longitude={mine.to.lng} latitude={mine.to.lat} anchor="bottom" style={{ zIndex: 3, pointerEvents: 'none' }}>

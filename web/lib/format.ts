@@ -16,9 +16,10 @@ export const ago = (t: number) => {
   return min < 1 ? 'now' : min < 60 ? `${min} min ago` : min < 1440 ? `${Math.floor(min / 60)} h ago` : day(t)
 }
 
-export const costTag = (c: Cost) => (c.type === 'free' ? 'Free' : c.type === 'split' ? 'Split fuel' : `Rs ${c.amount ?? 0}`)
+// No-break spaces keep "2 seats" and "Split fuel" on one line.
+export const costTag = (c: Cost) => (c.type === 'free' ? 'Free' : c.type === 'split' ? 'Split\u00a0fuel' : `Rs\u00a0${c.amount ?? 0}`)
 export const flexTag = (f: number) => (f ? `±${f} min` : 'exact')
-export const seatTag = (p: Post) => (p.mode === 'going' ? `${p.seats} seat${p.seats > 1 ? 's' : ''}` : `needs ${p.seats}`)
+export const seatTag = (p: Post) => (p.mode === 'going' ? `${p.seats}\u00a0seat${p.seats > 1 ? 's' : ''}` : `needs\u00a0${p.seats}`)
 export const vehicleName = (v?: string) => (v === 'bike' ? 'Bike' : 'Car')
 export const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`

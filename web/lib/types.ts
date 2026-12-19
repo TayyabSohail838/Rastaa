@@ -60,6 +60,10 @@ export type Connection = {
   youConfirmed?: boolean
   arrival?: 'here' | 'late'
   rating?: { up: boolean; tags: string[] }
+  /** What they said about riding with you. */
+  theirs?: 'up' | 'down'
+  /** The "starting now" notice was sent. */
+  started?: boolean
 }
 
 export type Message = {

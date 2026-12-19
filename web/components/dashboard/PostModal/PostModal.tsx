@@ -192,7 +192,7 @@ function Popup({ draft }: { draft: Draft }) {
           <button type="button" aria-label="Close" className="icon-btn" onClick={leave}><Icon name="close" className="size-[18px]" /></button>
         </div>
         <div className="shrink-0 px-5"><RoadProgress step={step} /></div>
-        <div className="scroll-slim min-h-0 grow overflow-y-auto px-5 pb-5 pt-3 md:min-h-[330px]">
+        <div className="scroll-slim min-h-0 grow overflow-y-auto px-5 pb-5 pt-3 md:min-h-[440px]">
           <h2 ref={title} id="post-title" tabIndex={-1} className="mb-5 font-display text-[28px] leading-none tracking-tight outline-none">{STEPS[step]}</h2>
           {pick
             ? <PickMap key={pick} start={v[pick] ?? v.from ?? center} what={pick === 'from' ? 'your start' : 'your destination'} onCancel={() => setPick(null)} onPick={(p) => { setText({ ...text, [pick]: p.label }); form.setValue(pick, p, { shouldDirty: true }); form.clearErrors(pick); setPick(null) }} />

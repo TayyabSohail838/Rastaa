@@ -9,7 +9,7 @@ import { Icon } from './Icons'
 import { Avatar, Lanes, Verified } from './ui'
 
 const SORTS: [Sort, string][] = [['best', 'Best match'], ['soonest', 'Soonest'], ['closest', 'Closest pickup']]
-const STATE: Partial<Record<Connection['status'], string>> = { sent: 'Waiting', received: 'Wants to ride', connected: 'Connected', scheduled: 'Scheduled', live: 'Today', declined: "Can't make it" }
+const STATE: Partial<Record<Connection['status'], string>> = { sent: 'Waiting', received: 'Wants to ride', connected: 'Connected', scheduled: 'Scheduled', live: 'Today', declined: "Can't make it", done: 'Ride done' }
 
 /** Opens the popup for a new post, starting from where you are. */
 export const newPost = () => {
@@ -108,7 +108,7 @@ export function MatchesPanel() {
   return (
     <motion.section
       aria-label={mine ? 'Going your way' : 'People nearby'} initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.25, ease: 'easeOut' }}
-      className="float pointer-events-auto absolute z-20 flex flex-col max-md:inset-x-0 max-md:bottom-[60px] max-md:rounded-b-none max-md:border-x-0 max-md:border-b-0 md:bottom-3 md:left-[84px] md:w-[350px]"
+      className="float pointer-events-auto absolute z-20 flex flex-col max-md:z-[25] max-md:inset-x-0 max-md:bottom-[60px] max-md:rounded-b-none max-md:border-x-0 max-md:border-b-0 md:bottom-3 md:left-[84px] md:w-[350px]"
     >
       <motion.button
         type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="flex w-full shrink-0 touch-none items-center justify-between gap-3 px-4 pb-2 pt-3 text-left max-md:pt-5"

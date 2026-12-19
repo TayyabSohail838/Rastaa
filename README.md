@@ -52,4 +52,9 @@ Add `?view=flat` to the URL to preview the version for devices that can't run 3D
 
 ### Log in and sign up
 `/login` and `/signup` use Supabase email codes (no passwords). To switch on real accounts, copy `.env.example` to `web/.env.local`, fill in the two values, and restart `npm run dev`. The email template must show `{{ .Token }}` (setup step 5).
-Without those values, `npm run dev` shows the screens in preview mode: any 6 digits work and nothing is saved. A production build shows "Accounts aren't switched on yet" instead.
+Without those values, `npm run dev` shows the screens in preview mode: any 6 digits work and nothing is sent. A production build shows "Accounts aren't switched on yet" instead.
+
+### Dashboard
+`/dashboard`, `/rides`, `/ride-again` and `/profile`, built from [docs/dashboard.md](docs/dashboard.md). Logging in takes you there.
+Other riders, replies and accepts are simulated (`web/lib/mock.ts` and the timers in `web/lib/store.ts`). Your own posts and chats are kept in this browser only, under `rastaa-demo` in localStorage. It doesn't use the Supabase ride tables yet.
+Map tiles come from OpenFreeMap, place search from Photon and road routes from the public OSRM server, so those parts need internet.

@@ -100,8 +100,8 @@ export function pastRides(center: LatLng, now: number): Connection[] {
     }
     const o = post(byId[id], 'going', id === 'hamza' ? 0 : 1, from, to, route, Date.parse(time))
     return {
-      id: `past-${i}`, room: `past-${i}`, mine, other: { person: byId[id], post: { ...o, from, to, time } }, time,
-      status: 'done', ...(rated ? { rating: { up: true, tags: [] } } : {}),
+      id: `past-${i}`, room: `past-${i}`, mine, other: { person: byId[id], post: { ...o, id: `past-${i}`, from, to, time } }, time,
+      status: 'done', theirs: 'up', ...(rated ? { rating: { up: true, tags: [] } } : {}),
     }
   })
 }
