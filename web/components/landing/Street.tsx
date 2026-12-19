@@ -5,7 +5,9 @@ import * as THREE from 'three'
 import { ride, smooth } from '@/lib/ride'
 import { JUNCTION_Z, RIDERS, ROAD_END_Z, SCENES, SIGN_AHEAD, roadZ } from '@/lib/scenes'
 import { GREY, INK, Inked, InkedInstances, PAPER, type Item } from './ink'
-import { kit, onBranch, people, rng } from './streetKit'
+import { kit, litWindows, onBranch, people, rng } from './streetKit'
+import { DAY, LAMPLIGHT, NIGHT } from './night'
+import { useTheme } from './theme'
 
 const FRONT = 9 // where the buildings start, metres from the centre line
 const PAVE_IN = 3.12
@@ -96,8 +98,28 @@ function Things({ placed }: { placed: Placed }) {
   return <>{list.map(({ k, geometry, items }) => <InkedInstances key={k} geometry={geometry} items={items} painted thickness={0.028} />)}</>
 }
 
+/** Warm windows, laid just in front of the grey ones. */
+function LitWindows({ placed }: { placed: Placed }) {
+  const meshes = useMemo(() => (Object.keys(litWindows) as (keyof typeof litWindows)[]).flatMap((k) => {
+    const items = placed[k]
+    if (!items) return []
+    const mesh = new THREE.InstancedMesh(litWindows[k](), new THREE.MeshBasicMaterial({ color: LAMPLIGHT }), items.length)
+    const o = new THREE.Object3D()
+    items.forEach((it, i) => {
+      o.position.set(...it.p)
+      o.rotation.y = it.r ?? 0
+      o.updateMatrix()
+      mesh.setMatrixAt(i, o.matrix)
+    })
+    mesh.raycast = noRaycast
+    return [mesh]
+  }), [placed])
+  return <>{meshes.map((m) => <primitive key={m.uuid} object={m} />)}</>
+}
+
 /** One flat name board per shop, batched by name. */
 function ShopNames({ shops }: { shops: Item[] }) {
+  const night = useTheme((s) => s.night)
   const groups = useMemo(() => NAMES.map((name, n) => {
     const canvas = document.createElement('canvas')
     canvas.width = 768
@@ -133,6 +155,10 @@ function ShopNames({ shops }: { shops: Item[] }) {
     draw()
     void document.fonts.ready.then(draw)
   }, [groups])
+  // At night the boards are backlit.
+  useEffect(() => {
+    groups.forEach((g) => (g.mesh.material as THREE.MeshBasicMaterial).color.set((night ? NIGHT : DAY).shopSign))
+  }, [groups, night])
   return <>{groups.map((g) => <primitive key={g.name} object={g.mesh} />)}</>
 }
 
@@ -157,6 +183,7 @@ function Wires({ poles }: { poles: Item[] }) {
 }
 
 function Pavement() {
+  const c = useTheme((s) => (s.night ? NIGHT : DAY))
   const joints = useRef<THREE.InstancedMesh>(null)
   const runs = [[12, JUNCTION_Z + 1.5], [JUNCTION_Z - 11.5, ROAD_END_Z]]
   const zs = useMemo(() => {
@@ -183,17 +210,17 @@ function Pavement() {
         <group key={`${from}${s}`} position-z={(from + to) / 2}>
           <mesh rotation-x={-Math.PI / 2} position={[(s * (PAVE_IN + PAVE_OUT)) / 2, -0.015, 0]} raycast={noRaycast}>
             <planeGeometry args={[PAVE_OUT - PAVE_IN, from - to]} />
-            <meshBasicMaterial color="#fafaf8" />
+            <meshBasicMaterial color={c.pave} />
           </mesh>
           <mesh rotation-x={-Math.PI / 2} position={[s * PAVE_OUT, 0.01, 0]} raycast={noRaycast}>
             <planeGeometry args={[0.06, from - to]} />
-            <meshBasicMaterial color={GREY} />
+            <meshBasicMaterial color={c.kerb} />
           </mesh>
         </group>
       )))}
       <instancedMesh ref={joints} args={[undefined, undefined, zs.length]} raycast={noRaycast}>
         <planeGeometry args={[PAVE_OUT - PAVE_IN, 0.035]} />
-        <meshBasicMaterial color="#d2d2d0" />
+        <meshBasicMaterial color={c.joint} />
       </instancedMesh>
     </>
   )
@@ -269,6 +296,7 @@ function Birds() {
 
 /** Everything that makes the sides of the road feel lived in. */
 export function Street({ lite }: { lite: boolean }) {
+  const night = useTheme((s) => s.night)
   const { low, tall, shops, poles, clouds } = useMemo(() => plan(lite), [lite])
   const [nearShops, farShops] = useMemo(() => [shops.filter((s) => s.p[2] > -34), shops.filter((s) => s.p[2] <= -34)], [shops])
   const cloud = useMemo(() => kit.cloud(), [])
@@ -288,14 +316,16 @@ export function Street({ lite }: { lite: boolean }) {
       <Pavement />
       <Things placed={low} />
       <ShopNames shops={farShops} />
+      {night && <LitWindows placed={low} />}
       <Walkers lite={lite} />
       <group ref={rising}>
         <Things placed={tall} />
         <ShopNames shops={nearShops} />
+        {night && <LitWindows placed={tall} />}
         <Wires poles={poles} />
       </group>
       <group ref={sky}>
-        <InkedInstances geometry={cloud} items={clouds} color={PAPER} ink={GREY} thickness={0.05} />
+        <InkedInstances geometry={cloud} items={clouds} color={PAPER} ink={(night ? NIGHT : DAY).haze} thickness={0.05} />
         <Birds />
       </group>
     </>

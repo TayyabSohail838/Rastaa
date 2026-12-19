@@ -62,6 +62,20 @@ function windows(w: number, d: number, ys: number[], cols: number) {
   return out
 }
 
+/** A flat pane facing +z, or out of an end wall when `side` is -1 or 1. */
+const pane = (w: number, h: number, at: V3, side = 0) => new THREE.PlaneGeometry(w, h).rotateY((side * Math.PI) / 2).translate(...at)
+
+/** The windows that are lit at night, matching the buildings below. A few stay dark. */
+export const litWindows = {
+  shop: () => join(pane(2.9, 1.5, [-0.8, 1.35, 2.07]), pane(1.4, 1, [2.77, 2, 0], 1), pane(1.4, 1, [-2.77, 2, 0], -1)),
+  house: () => join(pane(0.9, 0.9, [-1.6, 1.7, 2.37]), pane(0.9, 0.9, [1.6, 1.7, 2.37]), pane(0.7, 0.9, [2.57, 1.7, 1.15], 1), pane(0.7, 0.9, [-2.57, 1.7, -1.15], -1)),
+  flats: () => join(
+    pane(0.7, 0.9, [-1.733, 3.4, 2.37]), pane(0.7, 0.9, [1.733, 3.4, 2.37]), pane(0.7, 0.9, [0, 5.6, 2.37]),
+    pane(0.7, 0.9, [2.67, 3.4, 1.15], 1), pane(0.7, 0.9, [2.67, 5.6, -1.15], 1),
+    pane(0.7, 0.9, [-2.67, 5.6, 1.15], -1), pane(0.7, 0.9, [-2.67, 3.4, -1.15], -1),
+  ),
+}
+
 // Buildings face +z and sit centred on their footprint. Vehicles point along z.
 export const kit = {
   shop: () => join(

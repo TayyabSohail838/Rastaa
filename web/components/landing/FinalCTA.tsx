@@ -8,7 +8,7 @@ export function FinalCTA() {
   const on = useUI((s) => s.arrived)
   return (
     <section aria-label="Get started" className={`overlay pointer-events-none fixed inset-x-0 bottom-0 z-40 flex flex-col items-center px-4 text-center ${on ? '' : 'off'}`}>
-      <h2 className="font-display text-[clamp(3rem,9vw,8rem)] leading-[.95] tracking-[-.035em]">Drop your pin.</h2>
+      <h2 className="on-sky font-display text-[clamp(3rem,9vw,8rem)] leading-[.95] tracking-[-.035em]">Drop your pin.</h2>
       <div className="pointer-events-auto mt-6 flex gap-3">
         <Link href="/login" className="btn">Log in</Link>
         <Link href="/signup" className="btn btn-lime">Sign up</Link>

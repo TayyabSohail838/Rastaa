@@ -4,6 +4,8 @@ import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { ease, ride, smooth } from '@/lib/ride'
 import { Inked, INK, LIME } from './ink'
+import { LAMPLIGHT, beamTexture, glowTexture } from './night'
+import { useTheme } from './theme'
 
 const MAX_TURN = (10 * Math.PI) / 180
 const RUBBER = '#2a2a2a'
@@ -13,9 +15,13 @@ export function Bike() {
   const root = useRef<THREE.Group>(null)
   const bars = useRef<THREE.Group>(null)
   const wheel = useRef<THREE.Group>(null)
+  const beam = useRef<THREE.Group>(null)
+  const night = useTheme((s) => s.night)
   const intro = useRef(0)
   const { camera, size } = useThree()
   const narrow = size.width / size.height < 0.8
+
+  const light = useMemo(() => ({ beam: beamTexture(), spot: glowTexture() }), [])
 
   const geo = useMemo(() => {
     const curve = new THREE.CatmullRomCurve3([
@@ -44,9 +50,26 @@ export function Bike() {
     const steer = ride.pointer.active && !ride.reduced ? ride.pointer.nx : 0
     bars.current.rotation.y = ease(bars.current.rotation.y, -steer * MAX_TURN, dt)
     wheel.current.rotation.x = ride.camZ / 0.55
+    if (beam.current) {
+      // The patch stays flat on the road and swings with the handlebar.
+      const fade = up * (1 - smooth(0.94, 0.985, ride.progress))
+      beam.current.visible = fade > 0.01
+      beam.current.position.set(camera.position.x, 0.05, camera.position.z)
+      beam.current.rotation.y = camera.rotation.y + bars.current.rotation.y * 0.8
+      beam.current.scale.set(fade, 1, fade)
+    }
   })
 
   return (
+    <>
+    {night && (
+      <group ref={beam}>
+        <mesh rotation-x={-Math.PI / 2} position-z={-12} raycast={() => null}>
+          <planeGeometry args={[7, 20]} />
+          <meshBasicMaterial map={light.beam} color="#ffe9b0" transparent opacity={0.6} depthWrite={false} blending={THREE.AdditiveBlending} fog={false} />
+        </mesh>
+      </group>
+    )}
     <group ref={root}>
       <group ref={bars} position={[0, 0, -2.35]}>
         <group position={[0, narrow ? -1.22 : -0.93, 0]} scale={narrow ? 0.56 : 1}>
@@ -60,6 +83,12 @@ export function Bike() {
               <Inked geometry={geo.lever} thickness={0.01} position={[k * 0.82, 0.1, -0.09]} rotation={[0, -k * 0.35, 0]} />
             </group>
           ))}
+          {night && (
+            // The headlamp sits behind the dial, so its glow spills around it.
+            <sprite position={[0, 0.06, -0.25]} scale={[1.5, 0.9, 1]} raycast={() => null}>
+              <spriteMaterial map={light.spot} color={LAMPLIGHT} transparent opacity={0.8} depthWrite={false} blending={THREE.AdditiveBlending} fog={false} />
+            </sprite>
+          )}
           <group position={[0, 0.1, 0]} rotation-x={0.95}>
             <Inked geometry={geo.dial} thickness={0.014} />
             <mesh rotation-x={-Math.PI / 2} position-y={0.066}>
@@ -87,5 +116,6 @@ export function Bike() {
         </group>
       </group>
     </group>
+    </>
   )
 }

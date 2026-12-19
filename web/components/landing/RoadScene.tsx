@@ -13,6 +13,8 @@ import { Road } from './Road'
 import { Roadside } from './Roadside'
 import { Sign, signFade } from './Sign'
 import { Street } from './Street'
+import { DAY, NIGHT } from './night'
+import { useTheme } from './theme'
 import { Warmup } from './Warmup'
 
 const EYE = 1.75
@@ -143,6 +145,18 @@ function Gantry() {
   )
 }
 
+/** Daylight, or dim blue moonlight. Lamps, windows and the headlight add their own glow. */
+function Atmosphere() {
+  const night = useTheme((s) => s.night)
+  return (
+    <>
+      <fog attach="fog" args={[(night ? NIGHT : DAY).fog, 16, 62]} />
+      <ambientLight intensity={night ? 1.1 : 2.3} color={night ? '#93a5e0' : '#ffffff'} />
+      <directionalLight position={[-4, 8, 6]} intensity={night ? 0.55 : 1.3} color={night ? '#b9c8ff' : '#ffffff'} />
+    </>
+  )
+}
+
 export default function RoadScene({ lite, onWeak, onReady }: { lite: boolean; onWeak: () => void; onReady: () => void }) {
   const [ready, setReady] = useState(false)
   useEffect(() => () => {
@@ -156,9 +170,7 @@ export default function RoadScene({ lite, onWeak, onReady }: { lite: boolean; on
       gl={{ antialias: true, alpha: true, powerPreference: 'high-performance' }}
     >
       <Rig lite={lite} onWeak={onWeak} />
-      <fog attach="fog" args={['#ffffff', 16, 62]} />
-      <ambientLight intensity={2.3} />
-      <directionalLight position={[-4, 8, 6]} intensity={1.3} />
+      <Atmosphere />
       <Road />
       <Roadside lite={lite} />
       <Street lite={lite} />
