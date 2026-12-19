@@ -13,7 +13,7 @@ import { labelLayer } from './Label'
 import { ProgressRoad } from './ProgressRoad'
 import { SoundToggle } from './Sound'
 import { StaticStory } from './StaticStory'
-import { NightSky, ThemeToggle, useNightPage } from './theme'
+import { NightSky, ThemeToggle, useNightPage, VehicleSwitch } from './theme'
 
 const load = () => import('./RoadScene')
 if (typeof window !== 'undefined') void load().catch(() => {}) // start the download early; dynamic() reports any failure
@@ -83,7 +83,10 @@ function RoadPage({ mode, onWeak }: { mode: Mode; onWeak: () => void }) {
 
       <div className={`pointer-events-none fixed inset-x-0 bottom-0 z-40 flex items-center justify-between px-5 pb-3 sm:px-8 ${arrived ? 'max-lg:hidden' : ''}`}>
         <p className="tag bg-white/80 px-1">{scene === 0 ? 'scroll to ride ↓' : `${String(scene).padStart(2, '0')} — ${SCENES[scene].label}`}</p>
-        <div className="pointer-events-auto bg-white/80"><SoundToggle /></div>
+        <div className="pointer-events-auto flex items-center gap-1.5 sm:gap-3">
+          {mode !== 'wait' && <VehicleSwitch />}
+          <div className="bg-white/80"><SoundToggle /></div>
+        </div>
       </div>
 
       <ProgressRoad />

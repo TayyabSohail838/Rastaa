@@ -3,8 +3,10 @@ import { useLayoutEffect } from 'react'
 import { create } from 'zustand'
 
 const KEY = 'rastaa-night'
+const VEHICLE_KEY = 'rastaa-vehicle'
 
-export const useTheme = create<{ night: boolean }>(() => ({ night: false }))
+type Vehicle = 'bike' | 'car'
+export const useTheme = create<{ night: boolean; vehicle: Vehicle }>(() => ({ night: false, vehicle: 'bike' }))
 
 const toggle = () => {
   const night = !useTheme.getState().night
@@ -16,7 +18,9 @@ const toggle = () => {
 export function useNightPage() {
   const night = useTheme((s) => s.night)
   useLayoutEffect(() => {
-    try { useTheme.setState({ night: localStorage.getItem(KEY) === '1' }) } catch {}
+    try {
+      useTheme.setState({ night: localStorage.getItem(KEY) === '1', vehicle: localStorage.getItem(VEHICLE_KEY) === 'car' ? 'car' : 'bike' })
+    } catch {}
   }, [])
   useLayoutEffect(() => {
     document.documentElement.toggleAttribute('data-night', night)
@@ -37,6 +41,23 @@ export function ThemeToggle({ className = '' }: { className?: string }) {
         ) : <path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z" />}
       </svg>
     </button>
+  )
+}
+
+export function VehicleSwitch() {
+  const vehicle = useTheme((s) => s.vehicle)
+  const pick = (v: Vehicle) => {
+    useTheme.setState({ vehicle: v })
+    try { localStorage.setItem(VEHICLE_KEY, v) } catch {}
+  }
+  return (
+    <div role="group" aria-label="Choose your ride" className="flex rounded-full border-2 border-ink bg-white p-0.5">
+      {(['bike', 'car'] as const).map((v) => (
+        <button key={v} type="button" aria-pressed={vehicle === v} onClick={() => pick(v)} className={`tag min-h-9 rounded-full px-2.5 sm:px-4 ${vehicle === v ? 'bg-lime font-bold' : ''}`}>
+          {v}
+        </button>
+      ))}
+    </div>
   )
 }
 

@@ -5,6 +5,7 @@ import * as THREE from 'three'
 import { clamp, ease, ride, smooth } from '@/lib/ride'
 import { CHAT, JUNCTION, JUNCTION_Z, ROAD_LENGTH, SCENES, roadZ } from '@/lib/scenes'
 import { Bike } from './Bike'
+import { Car } from './Car'
 import { Inked, PAPER } from './ink'
 import { Label } from './Label'
 import { Pins } from './PinDrop'
@@ -157,6 +158,19 @@ function Atmosphere() {
   )
 }
 
+/** Whichever the visitor chose to ride. */
+function Vehicle() {
+  const vehicle = useTheme((s) => s.vehicle)
+  const intro = useRef(0)
+  const last = useRef(vehicle)
+  // After a switch the new one rises straight away, without the opening pause.
+  if (last.current !== vehicle) {
+    last.current = vehicle
+    intro.current = 0.55
+  }
+  return vehicle === 'car' ? <Car intro={intro} /> : <Bike intro={intro} />
+}
+
 export default function RoadScene({ lite, onWeak, onReady }: { lite: boolean; onWeak: () => void; onReady: () => void }) {
   const [ready, setReady] = useState(false)
   useEffect(() => () => {
@@ -179,7 +193,7 @@ export default function RoadScene({ lite, onWeak, onReady }: { lite: boolean; on
       <Chat />
       <Riders />
       <Pins />
-      <Bike />
+      <Vehicle />
       <Warmup onReady={() => { setReady(true); onReady() }} />
     </Canvas>
   )
