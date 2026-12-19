@@ -13,7 +13,7 @@ The backend is Supabase: Postgres + PostGIS, Auth, Realtime, and an Edge Functio
 | `supabase/functions/route/` | Edge Function: road routes from OSRM, with an offline fallback |
 | `supabase/functions/_shared/demo-routes.json` | 6 real Lahore road routes, used by both the seed and the fallback |
 | `scripts/build-seed.mjs` | Regenerates `seed.sql` (personas, trips, history) |
-| `tests/` | 15 backend tests on in-memory Postgres + PostGIS (no Docker needed) |
+| `tests/` | 18 backend tests on in-memory Postgres + PostGIS (no Docker needed) |
 
 ## Setup (hosted Supabase, ~10 minutes)
 1. Create a free project at supabase.com. Note the **project ref**, the **database password**, and from *Project Settings → API* the **URL** and **anon key**.
@@ -24,7 +24,8 @@ The backend is Supabase: Postgres + PostGIS, Auth, Realtime, and an Edge Functio
    npx supabase db push
    ```
 3. Load demo data: open *SQL Editor*, paste the contents of `supabase/seed.sql`, and click Run.
-   **Run it again about 10 minutes before the demo** so post times are fresh.
+   Demo post times refresh by themselves every 10 minutes (`refresh_demo()`, run by pg_cron). Run the seed again only to wipe test chats and rides.
+   The seed also switches on **demo mode**: invented people answer requests by themselves and turn up on any route. Before real users travel with the app, run `update app_settings set demo_mode = false; select refresh_demo();`
 4. Deploy the routing function: `npx supabase functions deploy route`
 5. Dashboard settings:
    - *Authentication → Sign In / Providers → Email*: keep it enabled. Then go to *Authentication → Email Templates* and make the magic link template show `{{ .Token }}`, so users receive a 6-digit code.
@@ -35,7 +36,7 @@ The backend is Supabase: Postgres + PostGIS, Auth, Realtime, and an Edge Functio
 ## Development
 ```bash
 npm install
-npm test             # runs migrations + seed + 15 tests in PGlite (in-memory Postgres + PostGIS)
+npm test             # runs migrations + seed + 18 tests in PGlite (in-memory Postgres + PostGIS)
 npm run seed:build   # after editing personas/trips in scripts/build-seed.mjs
 ```
 With Docker installed, `npx supabase start` also runs the full stack locally and applies the migrations and seed automatically.

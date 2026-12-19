@@ -3,7 +3,7 @@ import { PEOPLE } from './mock'
 import { savings } from './savings'
 import { savedText, useApp, type App, type NewPost } from './store'
 import { saveLatest } from './track'
-import type { Community, Connection, Impact, Leader, Match, Message, Notice, Other, Post, Profile } from './types'
+import type { Community, Connection, Impact, Leader, Match, Message, Notice, Other, Post, Profile, SharedRide } from './types'
 
 // The real data behind the dashboard. `startLive` swaps the demo actions in `store.ts` for calls to
 // Supabase. Every function is described in docs/BACKEND.md.
@@ -240,6 +240,10 @@ const actions: Partial<App> = {
   setTime: (room, time) => void act(`time${room}`, async () => { await rpc('set_ride_time', { p_room: room, p_time: time }); await quietly(loadConns, loadMessages) }),
   confirm: (room) => void act(`confirm${room}`, async () => { await rpc('confirm_ride', { p_room: room }); await quietly(loadConns, loadMessages) }),
   arrive: (room, arrival) => void act(`arrive${room}`, async () => { await rpc('set_arrival', { p_room: room, p_arrival: arrival }); await quietly(loadConns, loadMessages) }),
+  startDemo: async (room, quiet) => {
+    const job = async () => { await rpc('start_demo_ride', { p_room: room }); await quietly(loadConns, loadMessages) }
+    return quiet ? job().then(() => true, (e) => { console.warn('Demo drive not started', e); return false }) : act(`demo${room}`, job)
+  },
   finish: (room) => void act(`finish${room}`, async () => {
     const first = get().conns.find((c) => c.room === room && c.status === 'live')
     await saveLatest(room)
@@ -290,7 +294,7 @@ export async function startLive(): Promise<'signed-out' | string | null> {
     if (code === '28000' || code.startsWith('PGRST30') || /sign in|log in|jwt/i.test(message)) return 'signed-out'
     return problem(e)
   }
-  useApp.setState((s) => ({ mode: s.posts.find((p) => p.status === 'live')?.mode ?? 'need' }))
+  useApp.setState((s) => ({ mode: s.posts.find((p) => p.status === 'live')?.mode ?? (data.session!.user.user_metadata.mode === 'going' ? 'going' : 'need') }))
 
   const watch = (job: () => Promise<void>) => () => void quietly(job)
   const channel = supabase!.channel('me')
@@ -335,6 +339,12 @@ export async function loadImpact(): Promise<{ mine: Impact; leaders: Leader[]; c
   } catch (e) {
     return problem(e)
   }
+}
+
+/** A ride opened from its share link, without an account. Null when the link is wrong or the ride is long over. */
+export async function sharedRide(token: string): Promise<SharedRide | null> {
+  if (!supabase) return null
+  return rpc<SharedRide | null>('get_shared_ride', { p_token: token })
 }
 
 /** Reads your profile again, after your email was verified. */

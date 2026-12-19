@@ -4,7 +4,7 @@ import type { RealtimeChannel } from '@supabase/supabase-js'
 import { LIVE, supabase } from './auth'
 import { slice } from './geo'
 import { useApp } from './store'
-import type { Connection, LatLng, Line } from './types'
+import type { Connection, DemoDrive, LatLng, Line } from './types'
 
 // The driver's moving dot. The driver's phone sends it on the channel `ride:<room>` about once a second,
 // and saves it every few seconds for anyone who opens the ride later. See docs/BACKEND.md, part 3.
@@ -29,6 +29,7 @@ export const driverPost = (c: Connection) => (isDriver(c) ? c.mine : c.other.pos
 /** The newest position we know: the live one, or the one saved with the ride. */
 export function spotOf(spots: Track['spots'], c: Connection): Spot | null {
   const live = spots[c.room]
+  if (c.demoDrive && live) return live // worked out here many times a second
   const saved = c.driverLocation && { ...c.driverLocation, at: c.driverLocationAt ? Date.parse(c.driverLocationAt) : 0 }
   return saved && (!live || saved.at > live.at) ? saved : live ?? null
 }
@@ -99,6 +100,23 @@ export function shareLocation(room: string) {
   )
 }
 
+const players = new Map<string, () => void>()
+
+/** Drives a demo driver along their road, from where the backend says they are. */
+function playDrive(room: string, route: Line, { elapsed, total }: DemoDrive) {
+  if (route.length < 2 || !total) return
+  const left = Date.now() - elapsed * 1000
+  const step = () => {
+    const t = Math.min(1, Math.max(0, (Date.now() - left) / 1000 / total))
+    const [lng, lat] = t ? slice(route, 0, t).at(-1)! : route[0]
+    put(room, { lat, lng })
+    if (t === 1) clearInterval(timer)
+  }
+  const timer = setInterval(step, STEP)
+  players.set(room, () => clearInterval(timer))
+  step()
+}
+
 /** Walks the driver along their route, because nobody can really drive during a demo. */
 export function simulateDrive(room: string, route: Line) {
   if (route.length < 2) return
@@ -137,7 +155,15 @@ export function useRideFeeds() {
       }).subscribe())
     }
   }, [rooms])
+  const conns = useApp((s) => s.conns)
+  useEffect(() => {
+    const driving = conns.filter((c) => c.status === 'live' && c.demoDrive)
+    for (const [room, stop] of players) if (!driving.some((c) => c.room === room)) { stop(); players.delete(room) }
+    for (const c of driving) if (!players.has(c.room)) playDrive(c.room, driverPost(c).route, c.demoDrive!)
+  }, [conns])
   useEffect(() => () => {
+    for (const stop of players.values()) stop()
+    players.clear()
     stopSharing()
     for (const channel of channels.values()) void supabase?.removeChannel(channel)
     channels.clear()

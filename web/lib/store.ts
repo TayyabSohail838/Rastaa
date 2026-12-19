@@ -17,6 +17,8 @@ export type Draft = Partial<Pick<Post, 'from' | 'to' | 'time' | 'flexMin' | 'rep
   /** Ride again: ask this person directly and skip matching. */
   direct?: { id: string; name: string }
   startAt?: number
+  /** Filled in from a sentence: what was said, who read it, and what is still missing. */
+  said?: { text: string; ai: boolean; from: string; to: string; missing: string }
 }
 export type NewPost = Omit<Post, 'id' | 'userId' | 'status'>
 
@@ -45,6 +47,8 @@ type Live = {
   hover: string | null
   panel: PanelRef | null
   draft: Draft | null
+  /** The box where you say or type your ride in one sentence. */
+  voice: boolean
   picking: string | null // chat room waiting for a pickup point
   toasts: Notice[]
   fly: (LatLng & { zoom?: number }) | null
@@ -71,6 +75,8 @@ type Actions = {
   confirm: (room: string) => void
   arrive: (room: string, arrival: 'here' | 'late') => void
   finish: (room: string) => void
+  /** Starts a ride with a demo person now. Quiet when it only tries. */
+  startDemo: (room: string, quiet?: boolean) => Promise<boolean>
   rate: (id: string, up: boolean, tags: string[]) => void
   block: (id: string, name: string) => void
   unblock: (id: string) => void
@@ -165,7 +171,7 @@ export const useApp = create<App>()(
       return {
         ...EMPTY,
         bootAt: Date.now(), now: Date.now(), center: FALLBACK, location: 'asking', arrived: {}, fresh: null,
-        filters: [], sort: 'best', leavingBy: 180, hover: null, panel: null, draft: null, picking: null, toasts: [], fly: null, found: null, remote: null,
+        filters: [], sort: 'best', leavingBy: 180, hover: null, panel: null, draft: null, voice: false, picking: null, toasts: [], fly: null, found: null, remote: null,
 
         set: (s) => set(s),
         setProfile: (p) => set((s) => ({ profile: { ...s.profile, ...p } })),
@@ -268,6 +274,7 @@ export const useApp = create<App>()(
           patch((c) => c.room === room && c.status === 'live', { arrival })
           get().send(room, arrival === 'here' ? "I'm here" : 'Running late, sorry')
         },
+        startDemo: async () => false, // only the backend has demo drivers who move
         finish: (room) => {
           const done = get().conns.filter((c) => c.room === room && c.status === 'live')
           if (!done.length) return
@@ -312,7 +319,7 @@ export const useApp = create<App>()(
             const left = (Date.parse(c.time) - now) / 60000
             const open = { kind: 'chat', id: c.room } as const
             const running = c.status === 'scheduled' || c.status === 'live'
-            if (!running || left > 30) continue
+            if (!running || left > 45) continue
             if (left <= -CLOSE_AFTER) { close([c]); continue }
             const starts = left <= 0 && !c.started
             if (c.status === 'live' && !starts) continue
@@ -327,7 +334,7 @@ export const useApp = create<App>()(
         },
         reset: () => {
           session++
-          set({ ...EMPTY, arrived: {}, panel: null, draft: null, picking: null, toasts: [], filters: [], found: null, remote: null })
+          set({ ...EMPTY, arrived: {}, panel: null, draft: null, voice: false, picking: null, toasts: [], filters: [], found: null, remote: null })
         },
       }
     },
@@ -404,6 +411,9 @@ export const getShown = memo(
 
 export const useView = () => useApp(getView)
 export const useShown = () => useApp(getShown)
+
+/** A confirmed ride with a demo person doesn't have to wait for its time. */
+export const canStartNow = (conns: Connection[]) => LIVE && conns.length > 0 && conns.every((c) => c.status === 'scheduled' && !!c.other.person.demo)
 
 /** Looks a person's post up by id: on the map now, or kept with a connection. */
 export const findOther = (s: App, postId: string): Other | undefined =>

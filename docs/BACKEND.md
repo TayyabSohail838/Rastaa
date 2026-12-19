@@ -109,7 +109,7 @@ Password for all: `SaathChalo123!`, with `supabase.auth.signInWithPassword`. The
 | `sana@saathchalo.test` | Drives Model Town → Fortress, women only |
 | `bilal@`, `hamza@`, `ali@saathchalo.test` | More drivers and riders |
 
-Demo search: as Fatima, post a request from `31.4718, 74.2788` to `31.5058, 74.3340`, leaving about 30 minutes after the seed was run. Ayesha and Usman match. With women-only mode on, Usman disappears.
+Demo search: as Fatima, post a request from `31.4718, 74.2788` to `31.5058, 74.3340`, leaving in about 30 minutes. Ayesha and Usman match. With women-only mode on, Usman disappears.
 
 ## 7. Limits to know
 
@@ -117,3 +117,10 @@ Demo search: as Fatima, post a request from `31.4718, 74.2788` to `31.5058, 74.3
 - Anyone who knows a ride's room id can listen to its live location. The id can't be guessed.
 - Reports are stored in the `reports` table; there is no admin screen.
 - Points can't be redeemed yet.
+
+## Demo drivers, guests and spoken rides
+
+- **Demo drive.** `start_demo_ride({ p_room })` starts a confirmed ride with a demo person now, whatever time it was planned for. A demo driver then follows their road in 90 seconds to 3 minutes. `connection.demoDrive` is `{ elapsed, total }` in seconds; the app moves the car itself and the server works out the same place for the share page.
+- **Guests.** The demo buttons call `signInAnonymously`, so every visitor has a private account (`my_profile().guest`). Switch on *Authentication → Sign In / Providers → Allow anonymous sign-ins*; without it everyone shares the two demo accounts. Guests see demo people and each other, never real members, and are deleted after two days.
+- **Tracking** opens 45 minutes before a ride.
+- **Say it.** `web/app/api/ride` sends the sentence to Gemini (`GEMINI_API_KEY`) or, without that key, Claude (`ANTHROPIC_API_KEY`) (server only, signed-in users, 30 an hour each). Without a key or an answer, `web/lib/rideWords.ts` reads it with rules.

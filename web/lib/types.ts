@@ -23,6 +23,8 @@ export type Person = {
   uni?: string
   bio: string
   rides: number
+  demo?: boolean // an invented person from the seed
+  guest?: boolean // somebody trying the app with a guest account
   thumbsUp?: number // percent. Missing until somebody has rated them.
 }
 
@@ -70,6 +72,27 @@ export type Connection = {
   shareToken?: string
   driverLocation?: LatLng
   driverLocationAt?: string
+  /** A demo driver is on the way: seconds since they left, and how long the sped-up drive takes. */
+  demoDrive?: DemoDrive
+}
+export type DemoDrive = { elapsed: number; total: number }
+
+/** What somebody with the share link sees. */
+export type SharedRide = {
+  room: string
+  status: 'scheduled' | 'live' | 'done'
+  time: string
+  vehicle?: Vehicle
+  driver: string
+  driverVerified?: boolean
+  rider: string
+  from: string
+  to: string
+  pickup?: string
+  driverLocation?: LatLng
+  driverLocationAt?: string
+  demo?: boolean
+  route: Line
 }
 
 export type Message = {
@@ -99,6 +122,7 @@ export type Leader = Pick<Person, 'id' | 'name' | 'verified' | 'uni'> & { points
 export type Community = { rides_shared: number; km_shared: number; pkr_saved: number; co2_kg_saved: number }
 
 export type Profile = {
+  guest?: boolean
   name: string
   gender: Gender | null
   bio: string

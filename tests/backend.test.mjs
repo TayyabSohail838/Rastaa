@@ -17,7 +17,11 @@ const newPost = (over = {}) => ({
 })
 
 let db
-before(async () => { db = await createDb() })
+before(async () => {
+  db = await createDb()
+  await db.query('update app_settings set demo_mode = false') // its own tests switch it on
+  await db.query(`update posts set status = 'live' where id::text like 'b0000000%'`)
+})
 
 async function call(user, fn, args = {}) {
   const keys = Object.keys(args)
@@ -98,14 +102,15 @@ test('post_matches: score, overlap, direction, time, preferences; owner gets a n
   }
   assert.ok((await select(ID.ayesha, `select body from notices where kind='match' and open_id=$1`, [p.id])).length === 1)
   // a driver's view of the same match works too
-  const back = await call(ID.ayesha, 'post_matches', { p_post: await livePost(ID.ayesha, 'going') })
+  const back = await call(ID.ayesha, 'post_matches', { p_post: await livePost(ID.ayesha, 'going', 'Emporium%') })
   const mine = back.find((x) => x.post.id === p.id)
   assert.ok(mine && mine.post.from.label === '' && !JSON.stringify(mine).includes('Secret'))
   await call(ID.fatima, 'delete_post', { p_id: p.id })
 
   const rev = [...part].reverse()
   const q = await call(ID.fatima, 'save_post', { p: newPost({ route: rev, from: at(rev[0], 'x'), to: at(rev.at(-1), 'y') }) })
-  assert.equal((await call(ID.fatima, 'post_matches', { p_post: q.id })).length, 0)
+  // only people driving the way back, never the two who drive the other way
+  assert.ok((await call(ID.fatima, 'post_matches', { p_post: q.id })).every((x) => !['Ayesha', 'Usman'].includes(x.person.name)))
   await call(ID.fatima, 'delete_post', { p_id: q.id })
   const late = await call(ID.fatima, 'save_post', { p: newPost({ time: soon(60 * 6), flexMin: 0 }) })
   assert.equal((await call(ID.fatima, 'post_matches', { p_post: late.id })).length, 0)
@@ -153,7 +158,7 @@ test('repeating posts roll to the next chosen day; one-time posts expire', async
 })
 
 test('whole ride: ask, accept, chat, pickup, confirm, live, location, share link, finish, rate', async () => {
-  const { dp, cid } = await pair(ID.fatima, ID.ayesha)
+  const { dp, cid } = await pair(ID.fatima, ID.ayesha, { time: 60 })
   let f = await conn(ID.fatima, cid), a = await conn(ID.ayesha, cid)
   assert.deepEqual([f.status, a.status], ['sent', 'received'])
   assert.equal(a.other.post.from.label, '') // still locked
@@ -188,7 +193,7 @@ test('whole ride: ask, accept, chat, pickup, confirm, live, location, share link
   f = await conn(ID.fatima, cid)
   assert.deepEqual([f.status, f.youConfirmed, f.theyConfirmed], ['connected', false, true])
   await call(ID.fatima, 'confirm_ride', { p_room: dp })
-  assert.equal((await conn(ID.fatima, cid)).status, 'live') // within 30 minutes
+  assert.equal((await conn(ID.fatima, cid)).status, 'live') // within 45 minutes
   assert.equal((await select(ID.ayesha, `select 1 from notices where kind='reminder' and open_id=$1`, [dp])).length, 1)
 
   await call(ID.fatima, 'set_arrival', { p_room: dp, p_arrival: 'here' })
@@ -218,7 +223,7 @@ test('whole ride: ask, accept, chat, pickup, confirm, live, location, share link
 })
 
 test('seats: group room, full trips, cancelling frees a seat', async () => {
-  const { dp, cid } = await pair(ID.fatima, ID.ayesha)
+  const { dp, cid } = await pair(ID.fatima, ID.ayesha, { time: 60 })
   await call(ID.ayesha, 'answer_connection', { p_id: cid, p_yes: true })
   const rider = async (u) => {
     const p = await call(u, 'save_post', { p: newPost() })
@@ -312,4 +317,201 @@ test('notices can be marked read; unverified users cannot post', async () => {
   await sql(`insert into auth.users (id, email, raw_user_meta_data) values ($1, 'new@saathchalo.test', '{"full_name":"New User","gender":"female"}')`, [u])
   await assert.rejects(call(u, 'save_post', { p: newPost() }), /Verify/)
   assert.equal((await call(u, 'my_profile')).name, 'New User')
+})
+
+test('demo posts always leave soon, whatever happened to them, and real posts are left alone', async () => {
+  const mine = (await call(ID.ali, 'save_post', { p: newPost({ time: soon(300) }) }))
+  await sql(`update posts set depart_at = now() - interval '9 hours', status = 'deleted' where id::text like 'b0000000%'`)
+  await sql('update app_settings set demo_mode = true')
+  await sql(`select refresh_demo()`)
+  const [r] = await sql(`select count(*)::int n, min(depart_at - now()) > interval '15 min' as lo, max(depart_at - now()) < interval '60 min' as hi, bool_and(status = 'live') as live
+                           from posts where id::text like 'b0000000%'`)
+  assert.deepEqual(r, { n: 41, lo: true, hi: true, live: true })
+  assert.equal((await call(ID.ali, 'my_posts')).find((p) => p.id === mine.id).time.slice(0, 16), mine.time.slice(0, 16))
+  await assert.rejects(call(ID.ali, 'refresh_demo'), /permission denied/)
+  // Both directions of the demo road have a driver for a post made the default way: in 30 minutes, 15 flexible.
+  for (const route of [part, [...part].reverse()]) {
+    const p = await call(ID.fatima, 'save_post', { p: newPost({ route, from: at(route[0], 'a'), to: at(route.at(-1), 'b'), time: soon(32), flexMin: 15 }) })
+    assert.ok((await call(ID.fatima, 'post_matches', { p_post: p.id })).length >= 1)
+  }
+})
+
+const later = (s) => sql(`select set_config('x.y', '', false)`).then(async () => {
+  // Moves every clock the demo people look at into the past, as if s seconds went by.
+  for (const q of ['connections set created_at = created_at - $1::interval, connected_at = connected_at - $1::interval, updated_at = updated_at - $1::interval',
+    'messages set created_at = created_at - $1::interval', 'demo_presence set seen_at = seen_at - $1::interval']) await sql('update ' + q, [s + ' seconds'])
+  return (await sql('select run_demo() n'))[0].n
+})
+
+test('anywhere in the country, demo people match, accept after a moment, chat and confirm', async () => {
+  await sql('update app_settings set demo_mode = true')
+  await sql('delete from demo_presence') // earlier tests used these accounts
+  const [real] = await sql(`insert into auth.users (id, email, email_confirmed_at, raw_user_meta_data)
+    values (gen_random_uuid(), 'someone@gmail.com', now(), '{"full_name":"Someone Real","gender":"male"}') returning id`)
+  // a road in Gwadar, where nobody is seeded
+  const route = Array.from({ length: 30 }, (_, i) => [62.3 + i * 0.003, 25.13 + i * 0.001])
+  const post = await call(real.id, 'save_post', { p: newPost({ route, from: at(route[0], 'Gwadar Port'), to: at(route.at(-1), 'Airport Road'), time: soon(30) }) })
+  const m = await call(real.id, 'post_matches', { p_post: post.id })
+  assert.equal(m.length, 3)
+  assert.ok(m.every((x) => x.person.demo && x.score > 60 && x.post.from.label === ''))
+  // they are made for this person only
+  assert.equal((await call(ID.ali, 'nearby_posts', { p_mode: 'need', p_lat: 25.14, p_lng: 62.34 })).length, 0)
+
+  const cid = await call(real.id, 'connect_posts', { p_my_post: post.id, p_their_post: m[0].post.id })
+  assert.equal((await sql('select run_demo() n'))[0].n, 0, 'not instantly')
+  assert.equal((await conn(real.id, cid)).status, 'sent')
+  await later(20)
+  const c = await conn(real.id, cid)
+  assert.equal(c.status, 'connected')
+  const chat = () => select(real.id, 'select body, sender_id from messages where room = $1 and sender_id is not null order by created_at, id', [c.room])
+  await later(7)
+  assert.match((await chat())[0].body, /Salam Someone/)
+  assert.equal(await later(10), 0, 'it does not talk to itself')
+  await call(real.id, 'send_message', { p_room: c.room, p_text: 'kahan milna hai?' })
+  await later(10)
+  assert.match((await chat()).at(-1).body, /main road/)
+  await call(real.id, 'confirm_ride', { p_room: c.room })
+  await later(10)
+  const set = await conn(real.id, cid)
+  assert.ok(['scheduled', 'live'].includes(set.status))
+  await later(10)
+  if ((await conn(real.id, cid)).status !== 'live') await sql(`update connections set ride_at = now() + interval '5 minutes' where id = $1`, [cid])
+  assert.equal((await conn(real.id, cid)).status, 'live')
+  await call(real.id, 'set_arrival', { p_room: c.room, p_arrival: 'here' })
+  await later(10)
+  assert.equal((await conn(real.id, cid)).theirArrival, 'here')
+  await call(real.id, 'finish_ride', { p_room: c.room })
+  assert.equal((await conn(real.id, cid)).status, 'done')
+})
+
+test('demo people keep quiet while somebody uses their account, and when demo mode is off', async () => {
+  await sql('update app_settings set demo_mode = true')
+  const p = await call(ID.fatima, 'save_post', { p: newPost({ time: soon(30) }) })
+  const ayesha = (await call(ID.fatima, 'post_matches', { p_post: p.id })).find((x) => x.person.id === ID.ayesha)
+  const cid = await call(ID.fatima, 'connect_posts', { p_my_post: p.id, p_their_post: ayesha.post.id })
+  await sql(`update connections set created_at = now() - interval '1 minute' where id = $1`, [cid])
+  await call(ID.ayesha, 'my_connections') // she has the app open on another phone
+  await call(ID.fatima, 'my_connections')
+  await sql('select run_demo()')
+  assert.equal((await conn(ID.fatima, cid)).status, 'sent')
+  await call(ID.fatima, 'delete_post', { p_id: p.id })
+  assert.equal((await sql(`select count(*)::int n from posts where demo_for = $1`, [p.id]))[0].n, 0)
+  await sql('update app_settings set demo_mode = false')
+  await sql('select refresh_demo()')
+  const q = await call(ID.ali, 'save_post', { p: newPost({ time: soon(30) }) })
+  assert.equal((await call(ID.ali, 'post_matches', { p_post: q.id })).filter((x) => x.person.demo && x.post.id.startsWith('b0000000-')).length, 0)
+  await assert.rejects(call(ID.ali, 'run_demo'), /permission denied/)
+})
+
+test('demo people answer in English, and in Roman Urdu mixed with English when asked that way', async () => {
+  for (const [text, want] of [
+    ['Where should we meet?', /^Main road near/], ['kahan milna hai?', /^Start ke paas main road/], ['کہاں ملنا ہے', /^Start ke paas/],
+    ['Main gate, ok?', /^(Sounds good|Okay, done|Sure|Great)/], ['thanks', /^Any time/], ['shukriya bhai', /^Koi baat nahi/],
+    ['What time do you leave?', /^I'll leave on time/], ['kitne baje nikalna hai', /^Time par/], ['paise kitne honge?', /^Paison/],
+    ['How much for fuel?', /^We can settle/], ["I'm here", /^Great, I'm almost/], ['main pohanch gaya hoon', /^Great, bas do/],
+    ["I'm running late", /^No problem, I'll/], ['mujhe der ho jaye gi', /^No problem, aaram/], ['See you later', /^(Sounds good|Okay, done|Sure|Great)/],
+    ['10 min mein aa raha hoon', /^Perfect, phir/], ['Hello', /^Walaikum salam! Where/],
+  ]) assert.match((await sql('select _demo_reply($1, 0) r', [text]))[0].r, want, text)
+})
+
+test('between cities: somebody halfway is matched on the time the car gets there, and the ride stays open until it arrives', async () => {
+  await sql('update app_settings set demo_mode = false')
+  // about 290 km, roughly Lahore to Islamabad, and a rider who gets in halfway
+  const line = Array.from({ length: 201 }, (_, i) => [74.32 - i * 0.00635, 31.5 + i * 0.01095])
+  const far = { mode: 'going', vehicle: 'car', seats: 3, route: line, from: at(line[0], 'Lahore'), to: at(line.at(-1), 'Islamabad'), time: soon(60) }
+  const d = await call(ID.ali, 'save_post', { p: newPost(far) })
+  const half = line.slice(100)
+  const ride = (min, route = half) => call(ID.usman, 'save_post', { p: newPost({ route, from: at(route[0], 'Gujrat'), to: at(route.at(-1), 'Islamabad'), time: soon(min) }) })
+  const sees = async (p) => (await call(ID.usman, 'post_matches', { p_post: p.id })).find((m) => m.post.id === d.id)
+  const early = await ride(60)
+  assert.equal(await sees(early), undefined, 'the car has only just left Lahore')
+  const r = await ride(60 + 115)
+  const m = await sees(r)
+  assert.ok(m.score > 85 && m.timeGapMin <= 15, JSON.stringify([m.score, m.timeGapMin]))
+  const back = (await call(ID.ali, 'post_matches', { p_post: d.id })).find((x) => x.post.id === r.id)
+  assert.equal(back.timeGapMin, m.timeGapMin, 'the same from both sides')
+  // the first 40 % of this rider's road is nowhere near the driver's
+  const aside = [[74.9, 32.2], ...half.slice(20)]
+  assert.equal(await sees(await ride(60 + 130, aside)), undefined, 'a pickup 60 km away is not a match')
+
+  const cid = await call(ID.usman, 'connect_posts', { p_my_post: r.id, p_their_post: d.id })
+  const c = await conn(ID.usman, cid)
+  const wait = (Date.parse(c.time) - Date.parse(d.time)) / 60e3
+  assert.ok(wait > 100 && wait < 135, `pickup ${wait} min after leaving`)
+  await call(ID.ali, 'answer_connection', { p_id: cid, p_yes: true })
+  await call(ID.usman, 'confirm_ride', { p_room: c.room })
+  await call(ID.ali, 'confirm_ride', { p_room: c.room })
+  const after = async (h) => { await sql(`update connections set ride_at = now() - make_interval(mins => $2) where id = $1`, [cid, h * 60]); return (await conn(ID.usman, cid)).status }
+  assert.equal(await after(3), 'live', 'still on the motorway')
+  assert.equal(await after(5), 'done')
+})
+
+test('a demo driver really drives: started at once, on the map, on the share link, until the end', async () => {
+  await sql('update app_settings set demo_mode = true')
+  await sql('delete from demo_presence')
+  const me = 'c0000000-0000-4000-8000-000000000005'
+  await sql("insert into auth.users (id, is_anonymous, raw_user_meta_data, created_at) values ($1, true, '{\"full_name\":\"Guest\",\"gender\":\"female\"}', now())", [me])
+  const p = await call(me, 'save_post', { p: newPost({ time: soon(26 * 60) }) }) // tomorrow
+  const m = (await call(me, 'post_matches', { p_post: p.id })).find((x) => x.person.demo && x.post.from.label === '')
+  const cid = await call(me, 'connect_posts', { p_my_post: p.id, p_their_post: m.post.id })
+  await later(20)
+  const { room, shareToken } = await conn(me, cid)
+  await assert.rejects(call(me, 'start_demo_ride', { p_room: room }), /Confirm the ride first/)
+  await call(me, 'confirm_ride', { p_room: room })
+  await later(10)
+  assert.equal((await conn(me, cid)).status, 'scheduled')
+  const stranger = [ID.ali, ID.usman].find((id) => id !== m.person.id) // the driver can be either of them
+  await assert.rejects(call(stranger, 'start_demo_ride', { p_room: room }), /Confirm the ride first/, 'not your ride')
+  await call(me, 'start_demo_ride', { p_room: room })
+  await call(me, 'start_demo_ride', { p_room: room }) // asking twice doesn't start over
+  const c = await conn(me, cid)
+  assert.equal(c.status, 'live')
+  assert.ok(Date.parse(c.time) <= Date.now() + 1000)
+  assert.ok(c.demoDrive.elapsed < 5 && c.demoDrive.total >= 90)
+  const away = async (s) => {
+    await sql("update connections set demo_drive_at = now() - make_interval(secs => $2) where id = $1", [cid, s])
+    return (await conn(me, cid)).driverLocation
+  }
+  const route = c.other.post.route
+  const near = (x, [lng, lat]) => Math.hypot(x.lng - lng, x.lat - lat) < 0.0005
+  assert.ok(near(await away(0), route[0]))
+  const half = await away(45)
+  assert.ok(!near(half, route[0]) && !near(half, route.at(-1)))
+  const shared = await call(null, 'get_shared_ride', { p_token: shareToken })
+  assert.ok(shared.demo && near(shared.driverLocation, [half.lng, half.lat]))
+  assert.ok(near(await away(9999), route.at(-1)), 'and stays there')
+  await call(me, 'finish_ride', { p_room: room })
+  await sql('delete from auth.users where id = $1', [me])
+})
+
+test('guests: an account each, private chats with demo people, never mixed with real people', async () => {
+  await sql('update app_settings set demo_mode = true')
+  await sql('delete from demo_presence')
+  const g = (n) => 'c0000000-0000-4000-8000-00000000000' + n
+  const add = (n, name, guest) => sql('insert into auth.users (id, is_anonymous, email, email_confirmed_at, raw_user_meta_data, created_at) values ($1, $2, $3, $4, $5, now())',
+    [g(n), guest, guest ? null : name + '@example.com', guest ? null : new Date().toISOString(), JSON.stringify({ full_name: name, gender: 'female' })])
+  await add(1, 'Fatima', true); await add(2, 'Fatima', true); await add(3, 'Ayesha', true); await add(4, 'Real', false)
+  assert.equal((await call(g(1), 'my_profile')).guest, true)
+  assert.equal((await call(g(4), 'my_profile')).guest, false)
+  const going = { mode: 'going', vehicle: 'car', seats: 3, route: road, from: at(road[0], 'A'), to: at(road.at(-1), 'B') }
+  const [a, b] = [await call(g(1), 'save_post', { p: newPost() }), await call(g(2), 'save_post', { p: newPost() })]
+  const [gd, rd] = [await call(g(3), 'save_post', { p: newPost(going) }), await call(g(4), 'save_post', { p: newPost(going) })]
+  const seen = (await call(g(1), 'post_matches', { p_post: a.id })).map((x) => x.post.id)
+  assert.ok(seen.includes(gd.id), 'two guests can ride together on two phones')
+  assert.ok(!seen.includes(rd.id), 'a guest never sees a real driver')
+  assert.ok(!(await call(g(4), 'post_matches', { p_post: rd.id })).some((x) => x.person.guest), 'or the other way round')
+  await assert.rejects(call(g(1), 'connect_posts', { p_my_post: a.id, p_their_post: rd.id }), /no longer available/)
+  // Both ask the same seeded driver.
+  await sql('select refresh_demo()')
+  const bus = (await call(g(1), 'nearby_posts', { p_mode: 'need', p_lat: road[0][1], p_lng: road[0][0] })).find((x) => x.person.demo && x.post.id.startsWith('b0000000-') && x.post.seats > 1).post.id
+  const rooms = []
+  for (const [who, post] of [[g(1), a], [g(2), b]]) {
+    const cid = await call(who, 'connect_posts', { p_my_post: post.id, p_their_post: bus })
+    rooms.push((await conn(who, cid)).room)
+  }
+  assert.notEqual(rooms[0], rooms[1])
+  // Cleaned up after two days, real people are not.
+  await sql("update profiles set created_at = now() - interval '3 days' where id in ($1, $2)", [g(1), g(4)])
+  await sql('select refresh_demo()')
+  assert.deepEqual((await sql("select id from auth.users where id::text like 'c0000000-%' order by id")).map((x) => x.id), [g(2), g(3), g(4)])
 })

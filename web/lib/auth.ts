@@ -36,6 +36,29 @@ export async function sendCode(email: string, rider?: NewRider): Promise<string 
   return error && explain(error, !rider)
 }
 
+/** The invented people in `supabase/seed.sql`. Their password is public, so they must never hold real data. */
+export const DEMO = [['fatima', 'Fatima', 'needs a ride'], ['ayesha', 'Ayesha', 'drives']] as const
+
+const GUESTS = { fatima: { full_name: 'Fatima', gender: 'female', mode: 'need' }, ayesha: { full_name: 'Ayesha', gender: 'female', mode: 'going' } } as const
+
+/** A private account for one visitor. False when the backend isn't set up for guests. */
+async function guestLogin(who: keyof typeof GUESTS) {
+  const { error } = await supabase!.auth.signInAnonymously({ options: { data: GUESTS[who] } })
+  if (error) return false
+  const { data } = await supabase!.rpc('my_profile')
+  if (data?.guest) return true
+  await supabase!.auth.signOut({ scope: 'local' })
+  return false
+}
+
+/** Everyone gets their own Fatima or Ayesha. Without guest accounts, or after too many of them, they share one. */
+export async function demoLogin(who: (typeof DEMO)[number][0]): Promise<string | null> {
+  if (!supabase) return NOT_CONNECTED
+  if (await guestLogin(who)) return null
+  const { error } = await supabase.auth.signInWithPassword({ email: `${who}@saathchalo.test`, password: 'SaathChalo123!' })
+  return error && (error.code === 'invalid_credentials' ? "The demo accounts aren't set up. Run supabase/seed.sql first." : explain(error, false))
+}
+
 export async function checkCode(email: string, token: string): Promise<string | null> {
   if (PREVIEW) return null
   if (!supabase) return NOT_CONNECTED

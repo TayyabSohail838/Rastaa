@@ -173,9 +173,9 @@ export function LiveMap() {
     const map = ref.current?.getMap()
     if (!map?.getSource('openmaptiles')) return
     learnAreas(map.querySourceFeatures('openmaptiles', { sourceLayer: 'place' }).flatMap((f) => {
-      if (f.geometry.type !== 'Point' || !/suburb|quarter|neighbourhood|village|town/.test(String(f.properties.class))) return []
+      if (f.geometry.type !== 'Point' || !/suburb|quarter|neighbourhood|village|town|city/.test(String(f.properties.class))) return []
       const [lng, lat] = f.geometry.coordinates
-      return [{ lng, lat, name: String(f.properties['name:en'] ?? f.properties['name:latin'] ?? f.properties.name ?? '') }]
+      return [{ lng, lat, name: String(f.properties['name:en'] ?? f.properties['name:latin'] ?? f.properties.name ?? ''), city: /^(city|town)$/.test(String(f.properties.class)) }]
     }))
   }, [])
 

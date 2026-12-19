@@ -62,11 +62,10 @@ function Popup({ draft }: { draft: Draft }) {
   const v = form.watch()
   const { errors, isDirty } = form.formState
   const [step, setStep] = useState(draft.startAt ?? 0)
-  const [text, setText] = useState({ from: draft.from?.label ?? '', to: draft.to?.label ?? '' })
+  const [text, setText] = useState({ from: draft.from?.label ?? (draft.said?.from ?? ''), to: draft.to?.label ?? (draft.said?.to ?? '') })
   const [pick, setPick] = useState<'from' | 'to' | null>(null)
   const [asking, setAsking] = useState(false)
   const [busy, setBusy] = useState(false)
-  const [editPrefs, setEditPrefs] = useState(!!draft.prefs)
   const title = useRef<HTMLHeadingElement>(null)
 
   const put = <K extends keyof Form>(k: K, value: Form[K]) => form.setValue(k, value as never, { shouldDirty: true, shouldValidate: !!errors[k] })
@@ -169,15 +168,8 @@ function Popup({ draft }: { draft: Draft }) {
     </div>
   )
 
-  const prefs = editPrefs
-    ? <PrefFields value={v} amountError={errors.amount?.message} onChange={(p) => { for (const [k, x] of Object.entries(p)) put(k as keyof Form, x as never) }} />
-    : (
-      <div className="rounded-xl bg-paper p-4">
-        <p className="font-semibold">Using your defaults</p>
-        <p className="mt-1">{v.gender === 'any' ? 'Ride with anyone' : v.gender === 'women' ? 'Women only' : 'Men only'} · {v.verifiedOnly ? 'verified students only' : 'verification not required'} · {costTag(toPrefs(v).cost)}</p>
-        <button type="button" className="abtn sm mt-3" onClick={() => setEditPrefs(true)}>Edit for this ride</button>
-      </div>
-    )
+  // Asked every time, starting from the defaults in Profile.
+  const prefs = <PrefFields value={v} amountError={errors.amount?.message} onChange={(p) => { for (const [k, x] of Object.entries(p)) put(k as keyof Form, x as never) }} />
 
   return (
     <motion.div className="fixed inset-0 z-[60] grid place-items-center md:p-6 short:md:p-2" initial="hide" animate="show" exit="gone">
@@ -195,6 +187,16 @@ function Popup({ draft }: { draft: Draft }) {
         <div className="shrink-0 px-5"><RoadProgress step={step} /></div>
         <div className="scroll-slim min-h-0 grow overflow-y-auto px-5 pb-5 pt-3 md:min-h-[440px] short:md:min-h-0">
           <h2 ref={title} id="post-title" tabIndex={-1} className="mb-5 font-display text-[28px] leading-none tracking-tight outline-none">{STEPS[step]}</h2>
+          {!pick && draft.said && step === (draft.startAt ?? 0) && (
+            <div className="mb-5 rounded-xl bg-paper p-3">
+              <p className="font-semibold">{draft.said.ai ? 'Filled in by AI from what you said. Please check it.' : 'Filled in from what you said. Please check it.'}</p>
+              <p dir="auto" className="mt-1 text-mute [overflow-wrap:anywhere]">&ldquo;{draft.said.text}&rdquo;</p>
+              {draft.said.missing && <p role="status" className="mt-1 font-medium text-[#b62a10]">{draft.said.missing}</p>}
+            </div>
+          )}
+          {!pick && !draft.said && !draft.edit && !draft.direct && step === 0 && (
+            <button type="button" className="abtn mb-5 w-full" onClick={() => set({ draft: null, voice: true })}><Icon name="mic" className="size-[18px]" />Say it in one sentence instead</button>
+          )}
           {pick
             ? <PickMap key={pick} start={v[pick] ?? v.from ?? center} what={pick === 'from' ? 'your start' : 'your destination'} onCancel={() => setPick(null)} onPick={(p) => { setText({ ...text, [pick]: p.label }); form.setValue(pick, p, { shouldDirty: true }); form.clearErrors(pick); setPick(null) }} />
             : [where, when, details, prefs, <Ticket key="t" v={v} />][step]}

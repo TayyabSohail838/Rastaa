@@ -1,33 +1,65 @@
 'use client'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Marker } from 'react-map-gl/maplibre'
 import { LIVE } from '@/lib/auth'
-import { ago, clock, vehicleName } from '@/lib/format'
-import { along, km, lengthM } from '@/lib/geo'
-import { useApp } from '@/lib/store'
+import { ago, clock, duration, vehicleName } from '@/lib/format'
+import { along, driveMin, km, lengthM } from '@/lib/geo'
+import { canStartNow, isSeated, useApp } from '@/lib/store'
 import { driverPost, isDriver, shareLocation, simulateDrive, spotOf, stopSharing, useTrack } from '@/lib/track'
-import type { Connection } from '@/lib/types'
+import type { Connection, Profile } from '@/lib/types'
 import { Icon } from './Icons'
 import { Avatar } from './ui'
 
-/** City traffic, for a rough arrival time. */
-const METRES_PER_MIN = 25000 / 60
 /** Closer than this counts as being there. */
 const HERE = 80
 /** Older than this, the position is called out as old. */
 const STALE = 60000
 
 /** A simulated drive sends a made-up position, so on the real site only the demo accounts can start one. */
-const canSimulate = (email: string) => !LIVE || process.env.NODE_ENV === 'development' || email.endsWith('@saathchalo.test')
+const canSimulate = ({ email, guest }: Profile) => !LIVE || process.env.NODE_ENV === 'development' || !!guest || email.endsWith('@saathchalo.test')
 
+/** Opens tracking. A ride with a demo person that is still to come can be started from here too. */
 export function TrackButton({ room, className = '' }: { room: string; className?: string }) {
   const router = useRouter()
+  const all = useApp((s) => s.conns)
+  const [busy, setBusy] = useState(false)
+  const conns = all.filter((c) => c.room === room && isSeated(c))
+  const live = conns.some((c) => c.status === 'live')
+  if (!live && !canStartNow(conns)) return null
+  const open = async () => {
+    const { set, startDemo } = useApp.getState()
+    if (!live) {
+      setBusy(true)
+      const ok = await startDemo(room)
+      setBusy(false)
+      if (!ok) return
+    }
+    set({ panel: { kind: 'track', id: room } })
+    router.push('/dashboard')
+  }
   return (
-    <button type="button" className={`abtn ${className}`} onClick={() => { useApp.getState().set({ panel: { kind: 'track', id: room } }); router.push('/dashboard') }}>
-      <Icon name="pin" className="size-4" />Track ride
+    <button type="button" disabled={busy} className={`abtn ${className}`} onClick={() => void open()}>
+      <Icon name="pin" className="size-4" />{live ? 'Track ride' : 'Start demo ride now'}
     </button>
   )
+}
+
+/** Sends family a link to follow the ride. They don't need an account. */
+export function ShareButton({ conn, className = '' }: { conn: Connection; className?: string }) {
+  if (!conn.shareToken || !['scheduled', 'live'].includes(conn.status)) return null
+  const share = async () => {
+    const url = `${location.origin}/share/${conn.shareToken}`
+    if (navigator.share && matchMedia('(pointer: coarse)').matches) {
+      await navigator.share({ title: 'Follow my ride', text: `Follow my ride with ${conn.other.person.name} on Rastaa`, url }).catch(() => {})
+      return
+    }
+    await navigator.clipboard.writeText(url).then(
+      () => useApp.getState().toast('Link copied. Send it to your family.', 'accepted'),
+      () => prompt('Copy this link and send it to your family', url),
+    )
+  }
+  return <button type="button" className={`abtn ${className}`} onClick={() => void share()}><Icon name="share" className="size-4" />Share with family</button>
 }
 
 /** Where the driver stops, in driving order. A rider only sees their own two. */
@@ -48,7 +80,7 @@ function stopsOf(conns: Connection[]) {
 
 export function TrackPanel({ room }: { room: string }) {
   const all = useApp((s) => s.conns)
-  const email = useApp((s) => s.profile.email)
+  const profile = useApp((s) => s.profile)
   const { set, finish } = useApp.getState()
   const spots = useTrack((s) => s.spots)
   const sharing = useTrack((s) => s.sharing)
@@ -59,6 +91,14 @@ export function TrackPanel({ room }: { room: string }) {
   }, [])
 
   const conns = all.filter((c) => c.room === room && c.status === 'live')
+  // A demo driver sets off when you first look, so you see the whole drive.
+  const waiting = conns.length === 1 && !isDriver(conns[0]) && !!conns[0].other.person.demo && !conns[0].demoDrive && !spotOf(spots, conns[0])
+  const asked = useRef('')
+  useEffect(() => {
+    if (!waiting || asked.current === room) return
+    asked.current = room
+    void useApp.getState().startDemo(room, true)
+  }, [waiting, room])
   if (!conns.length) {
     const done = all.find((c) => c.room === room && c.status === 'done')
     return (
@@ -79,7 +119,8 @@ export function TrackPanel({ room }: { room: string }) {
   const gone = spot ? along(post.route, spot) : 0
   const next = spot && stops.find((s) => s.at > gone + HERE)
   const left = next ? next.at - gone : 0
-  const stale = !!spot && now - spot.at > STALE
+  const demo = !!lead.demoDrive
+  const stale = !demo && !!spot && now - spot.at > STALE
   const sending = sharing?.room === room ? sharing : null
 
   return (
@@ -103,11 +144,11 @@ export function TrackPanel({ room }: { room: string }) {
             <div>
               {next ? (
                 <>
-                  <p className="font-display text-[40px] leading-none tracking-tight">{Math.max(1, Math.round(left / METRES_PER_MIN))} min</p>
+                  <p className="font-display text-[40px] leading-none tracking-tight">{duration((driveMin(total) * left) / total)}</p>
                   <p className="mt-1.5 font-medium">{next.text}, {km(left)} away</p>
                 </>
               ) : <p className="font-display text-[32px] leading-none tracking-tight">{driving ? "You've arrived" : "You're there"}</p>}
-              <p className={`mt-1 text-sm ${stale ? 'font-semibold text-[#b62a10]' : 'text-mute'}`}>{stale ? `No new position. Last seen ${ago(spot.at)}.` : 'Updating live. Time is an estimate.'}</p>
+              <p className={`mt-1 text-sm ${stale ? 'font-semibold text-[#b62a10]' : 'text-mute'}`}>{stale ? `No new position. Last seen ${ago(spot.at)}.` : demo ? 'Demo drive, sped up so you can watch it.' : 'Updating live. Time is an estimate.'}</p>
             </div>
             <div aria-hidden className="relative mx-2 h-4">
               <span className="absolute inset-x-0 top-1/2 -translate-y-1/2 border-t-2 border-dashed border-ink" />
@@ -137,9 +178,10 @@ export function TrackPanel({ room }: { room: string }) {
         {sending
           ? <button type="button" className="abtn w-full" onClick={stopSharing}>{sending.how === 'gps' ? 'Stop sharing my location' : 'Stop the simulation'}</button>
           : driving && <button type="button" className="abtn lime grow" onClick={() => shareLocation(room)}>Share my location</button>}
-        {!sending && (driving ? canSimulate(email) : !LIVE) && <button type="button" className="abtn grow" onClick={() => simulateDrive(room, post.route)}>Simulate drive</button>}
+        {!sending && (driving ? canSimulate(profile) : !LIVE) && <button type="button" className="abtn grow" onClick={() => simulateDrive(room, post.route)}>Simulate drive</button>}
         <button type="button" className="abtn grow" onClick={() => set({ panel: { kind: 'chat', id: room } })}>Open chat</button>
         <button type="button" className="abtn grow" onClick={() => finish(room)}>Finish ride</button>
+        <ShareButton conn={lead} className="grow" />
       </div>
     </div>
   )

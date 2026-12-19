@@ -69,5 +69,6 @@ textarea.input { padding-block: 10px; resize: none; }
 /* The map credit has to stay readable, so it keeps clear of the Post button and the phone sheet.
    Outside the layer, because MapLibre's own CSS would win over anything in it. */
 @media (min-width: 768px) { .live-map .maplibregl-ctrl-bottom-right { bottom: 64px; } }
-@media (min-width: 1440px) { .live-map .maplibregl-ctrl-bottom-right { bottom: 4px; right: 190px; } }
-@media (max-width: 767px) { .live-map .maplibregl-ctrl-bottom-right { inset: 130px auto auto 2px; max-width: calc(100vw - 130px); } }
+@media (min-width: 1440px) { .live-map .maplibregl-ctrl-bottom-right { bottom: 4px; right: 310px; } }
+@media (max-width: 767px) { .live-map .maplibregl-ctrl-bottom-right { inset: 130px auto auto 2px; max-width: calc(100vw - 180px); } }
+@media (max-width: 767px) { .share-map .maplibregl-ctrl-bottom-right { inset: 0 0 auto auto; } }

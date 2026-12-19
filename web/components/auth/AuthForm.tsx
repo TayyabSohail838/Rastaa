@@ -1,7 +1,8 @@
 'use client'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import Link from 'next/link'
-import { checkCode, currentRider, logOut, PREVIEW, sendCode, type Gender } from '@/lib/auth'
+import { useRouter } from 'next/navigation'
+import { checkCode, currentRider, DEMO, demoLogin, LIVE, logOut, PREVIEW, sendCode, type Gender } from '@/lib/auth'
 import { ride } from '@/lib/ride'
 import { useApp } from '@/lib/store'
 
@@ -22,6 +23,7 @@ let lastEmail = ''
 
 export function AuthForm({ mode }: { mode: Mode }) {
   const signup = mode === 'signup'
+  const router = useRouter()
   const [step, setStep] = useState<Step>('details')
   const [email, setEmail] = useState(lastEmail)
   const [name, setName] = useState('')
@@ -69,6 +71,16 @@ export function AuthForm({ mode }: { mode: Mode }) {
     if (problem) setError({ field: null, text: problem })
     else setWait(RESEND_AFTER)
     return !problem
+  }
+
+  const tryDemo = async (who: (typeof DEMO)[number][0]) => {
+    if (busy) return
+    setBusy(true)
+    setError(null)
+    const problem = await demoLogin(who)
+    if (!problem) return router.push('/dashboard')
+    setError({ field: null, text: problem })
+    setBusy(false)
   }
 
   const submitDetails = async (e: FormEvent) => {
@@ -172,7 +184,17 @@ export function AuthForm({ mode }: { mode: Mode }) {
               </fieldset>
             )}
             {problem}
-            <button type="submit" disabled={busy} className="btn btn-lime mt-5 w-full">{busy ? 'Sending…' : 'Email me a code'}</button>
+            <button type="submit" disabled={busy} className="btn btn-lime mt-5 w-full">{busy ? 'One moment…' : 'Email me a code'}</button>
+            {LIVE && (
+              <div className="mt-5 border-t-2 border-dashed border-ink pt-4">
+                <p className="mb-2 font-semibold">Just looking? Try a demo account</p>
+                <div className="grid grid-cols-2 gap-2">
+                  {DEMO.map(([id, label, does]) => (
+                    <button key={id} type="button" disabled={busy} className="choice !h-[60px] content-center leading-snug" onClick={() => void tryDemo(id)}><strong>{label}</strong><span className="text-sm">{does}</span></button>
+                  ))}
+                </div>
+              </div>
+            )}
           </form>
         )}
 

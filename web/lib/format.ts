@@ -11,6 +11,11 @@ export function day(t: string | number) {
   return d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })
 }
 
+export const duration = (min: number) => {
+  const m = Math.max(1, Math.round(min))
+  return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}`
+}
+
 export const ago = (t: number) => {
   const min = Math.floor((Date.now() - t) / 60000)
   return min < 1 ? 'now' : min < 60 ? `${min} min ago` : min < 1440 ? `${Math.floor(min / 60)} h ago` : day(t)

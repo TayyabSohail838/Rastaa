@@ -3,10 +3,11 @@ import { useState } from 'react'
 import { motion } from 'motion/react'
 import { areaOf, useAreas } from '@/lib/area'
 import { clock, costTag, day, flexTag, seatTag, vehicleName } from '@/lib/format'
-import { sliderStart, useApp, useShown, useView, type Filter, type Sort } from '@/lib/store'
+import { canStartNow, isSeated, sliderStart, useApp, useShown, useView, type Filter, type Sort } from '@/lib/store'
 import type { Connection, Match, Other, Post } from '@/lib/types'
 import { Icon } from './Icons'
-import { Avatar, Lanes, Verified } from './ui'
+import { TrackButton } from './TrackPanel'
+import { Avatar, DemoTag, Lanes, Verified } from './ui'
 
 const SORTS: [Sort, string][] = [['best', 'Best match'], ['soonest', 'Soonest'], ['closest', 'Closest pickup']]
 const STATE: Partial<Record<Connection['status'], string>> = { sent: 'Waiting', received: 'Wants to ride', connected: 'Connected', scheduled: 'Scheduled', live: 'Today', declined: "Can't make it", done: 'Ride done' }
@@ -33,7 +34,7 @@ export function MatchCard({ other, score, pickup }: { other: Other; score?: numb
       <div className="flex items-center gap-2.5">
         <Avatar name={person.name} />
         <div className="min-w-0 grow">
-          <h3 className="flex items-center gap-1.5 font-semibold"><span className="truncate">{person.name}</span><Verified person={person} /></h3>
+          <h3 className="flex items-center gap-1.5 font-semibold"><span className="truncate">{person.name}</span><Verified person={person} /><DemoTag person={person} /></h3>
           <p className="truncate text-sm text-mute">{areaOf(post.from, areas, center)} → {areaOf(post.to, areas, center)}</p>
         </div>
         {score !== undefined && (
@@ -69,6 +70,29 @@ function Chips() {
   )
 }
 
+/** A ride you already agreed on, on top of the list. */
+function MyRide({ group }: { group: Connection[] }) {
+  const c = group[0]
+  const names = group.map((x) => x.other.person.name).join(', ')
+  const live = c.status === 'live'
+  const track = live || canStartNow(group)
+  return (
+    <article className="rounded-[14px] border-[1.5px] border-ink bg-white p-3">
+      <div className="flex items-center gap-2.5">
+        <span className="flex -space-x-3">{group.map((x) => <Avatar key={x.id} name={x.other.person.name} />)}</span>
+        <div className="min-w-0 grow">
+          <h3 className="truncate font-semibold">{c.mine.mode === 'need' ? `${names} is driving you` : `You're driving ${names}`}</h3>
+          <p className="text-sm text-mute">{live ? 'Ready to track' : c.status === 'scheduled' ? 'Confirmed by both' : 'Agree on a pickup, then confirm'} · {day(c.time)}, {clock(c.time)}</p>
+        </div>
+      </div>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <TrackButton room={c.room} className="lime sm" />
+        <button type="button" className={`abtn sm ${track ? '' : 'lime'}`} onClick={() => useApp.getState().set({ panel: { kind: 'chat', id: c.room }, hover: null })}>Open chat</button>
+      </div>
+    </article>
+  )
+}
+
 const range = (list: Match[]) => {
   const t = list.map((m) => Date.parse(m.post.time)).sort()
   return t.length > 1 ? `${clock(t[0])}–${clock(t[t.length - 1])}` : clock(t[0])
@@ -100,10 +124,15 @@ export function MatchesPanel() {
   const { matches, others } = useShown()
   const [open, setOpen] = useState(() => innerWidth >= 768 && innerHeight > 500)
   const asking = location === 'asking'
-  const count = mine ? matches.length : others.length
-  const title = mine ? 'going your way' : mode === 'need' ? 'drivers nearby' : 'riders nearby'
-  const sub = mine ? (matches.length ? `${day(mine.time)} · ${range(matches)}` : `${day(mine.time)} · ${clock(mine.time)} ${flexTag(mine.flexMin)}`) : 'Post your route to see who matches'
-  const list = mine ? matches : others
+  const conns = useApp((s) => s.conns)
+  const seated = conns.filter((c) => isSeated(c) && c.mine.mode === mode)
+  const rides = [...new Set(seated.map((c) => c.room))].map((room) => seated.filter((c) => c.room === room))
+  const list = (mine ? matches : others).filter((o) => !seated.some((c) => c.other.post.id === o.post.id))
+  // Once you have a ride, that is what the panel is about.
+  const riding = rides.length > 0 && (!mine || !list.length)
+  const count = riding ? rides.length : list.length
+  const title = riding ? (rides.length > 1 ? 'rides planned' : 'ride planned') : mine ? 'going your way' : mode === 'need' ? 'drivers nearby' : 'riders nearby'
+  const sub = riding ? `${day(rides[0][0].time)} at ${clock(rides[0][0].time)}` : mine ? (matches.length ? `${day(mine.time)} · ${range(matches)}` : `${day(mine.time)} · ${clock(mine.time)} ${flexTag(mine.flexMin)}`) : 'Post your route to see who matches'
 
   return (
     <motion.section
@@ -127,10 +156,14 @@ export function MatchesPanel() {
           {!mine && (
             <div className="mb-3 flex items-center justify-between gap-3 rounded-xl bg-paper p-3">
               <p className="font-display text-lg leading-tight">Where are you headed?</p>
-              <button type="button" className="abtn lime sm" onClick={newPost}>Set route</button>
+              <span className="flex gap-1.5">
+                <button type="button" aria-label="Say your ride" title="Say your ride" className="abtn size-[34px] min-h-[34px] p-0" onClick={() => set({ voice: true })}><Icon name="mic" className="size-[18px]" /></button>
+                <button type="button" className="abtn lime sm" onClick={newPost}>Set route</button>
+              </span>
             </div>
           )}
-          {open && (
+          {rides.length > 0 && <div className="mb-3 space-y-2.5">{(open ? rides : rides.slice(0, 1)).map((g) => <MyRide key={g[0].room} group={g} />)}</div>}
+          {open && (list.length > 0 || !riding) && (
             <>
               {mine && (
                 <div role="radiogroup" aria-label="Sort by" className="mb-1 flex gap-4 text-sm">
@@ -142,8 +175,8 @@ export function MatchesPanel() {
               <Chips />
             </>
           )}
-          <div className={`scroll-slim -mx-1 mt-2 min-h-0 space-y-2.5 px-1 short:shrink-0 ${open ? 'max-h-[min(46vh,460px)] overflow-y-auto short:max-h-none short:overflow-visible' : ''}`}>
-            {(open ? list : list.slice(0, 1)).map((o) => 'score' in o
+          {(list.length > 0 || !riding) && <div className={`scroll-slim -mx-1 mt-2 min-h-0 space-y-2.5 px-1 short:shrink-0 ${open ? 'max-h-[min(46vh,460px)] overflow-y-auto short:max-h-none short:overflow-visible' : ''}`}>
+            {(open ? list : list.slice(0, rides.length ? 0 : 1)).map((o) => 'score' in o
               ? <MatchCard key={o.post.id} other={o} score={(o as Match).score} pickup={(o as Match).pickupM} />
               : <MatchCard key={o.post.id} other={o} />)}
             {!list.length && (mine ? <NoMatches mine={mine} filtered={all.length > 0} /> : (
@@ -152,7 +185,7 @@ export function MatchesPanel() {
                 {(filters.length > 0 || leavingBy < 180) && <button type="button" className="abtn lime sm mt-3" onClick={() => set({ filters: [], leavingBy: 180 })}>Clear filters</button>}
               </div>
             ))}
-          </div>
+          </div>}
         </div>
       )}
     </motion.section>

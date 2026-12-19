@@ -16,6 +16,10 @@ export const Verified = ({ person }: { person: Pick<Person, 'verified' | 'uni'> 
     </span>
   ) : null
 
+/** So nobody mistakes an invented person for a real driver. */
+export const DemoTag = ({ person }: { person: Pick<Person, 'demo' | 'guest'> }) =>
+  person.demo || person.guest ? <span title={person.demo ? 'Invented for the demo. Not a real person.' : 'Somebody trying the app with a guest account.'} className="shrink-0 rounded-full border border-ink/40 px-1.5 font-sans text-[11px] font-medium leading-4 text-mute">{person.demo ? 'Demo' : 'Guest'}</span> : null
+
 export const Lanes = ({ label }: { label: string }) => (
   <div role="status" className="space-y-4 py-4">
     <span className="sr-only">{label}</span>

@@ -9,7 +9,7 @@ import type { Connection, Other, Post } from '@/lib/types'
 import { Icon } from './Icons'
 import { newPost } from './MatchesPanel'
 import { TrackButton } from './TrackPanel'
-import { Avatar, RouteSketch, Verified } from './ui'
+import { Avatar, DemoTag, RouteSketch, Verified } from './ui'
 
 const TAGS = { up: ['On time', 'Good company', 'Safe driving'], down: ['Late', 'No-show', 'Unsafe'] }
 
@@ -112,7 +112,7 @@ function Actions({ other, conn, mine }: { other: Other; conn?: Connection; mine:
     case 'done':
       return <div className="w-full space-y-4"><Rate conn={conn} /><button type="button" className="abtn w-full" onClick={() => rideAgain(conn)}>Ride again</button></div>
     default:
-      return chat
+      return <div className="flex w-full flex-wrap gap-2"><TrackButton room={conn.room} className="w-full" />{chat}</div>
   }
 }
 
@@ -138,7 +138,7 @@ export function ConnectPanel({ id }: { id: string }) {
         <div className="flex items-center gap-3">
           <Avatar name={person.name} className="size-14 text-2xl" />
           <div className="min-w-0">
-            <h2 className="flex items-center gap-2 font-display text-2xl leading-tight">{person.name}<Verified person={person} /></h2>
+            <h2 className="flex items-center gap-2 font-display text-2xl leading-tight">{person.name}<Verified person={person} /><DemoTag person={person} /></h2>
             <p className="text-sm text-mute">{person.uni ?? (person.verified ? 'Verified' : 'Not verified yet')} · {plural(person.rides, 'ride')} · {person.thumbsUp == null ? 'no ratings yet' : `👍 ${person.thumbsUp}%`}</p>
           </div>
           {match && <span className="ml-auto font-display text-2xl">{match.score}%</span>}

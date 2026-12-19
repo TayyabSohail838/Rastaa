@@ -63,7 +63,7 @@ function RideCard({ group }: { group: Connection[] }) {
             ? <button type="button" className="abtn sm" onClick={() => set({ panel: { kind: 'person', id: c.other.post.id } })}>{c.status === 'sent' ? 'View request' : 'Answer'}</button>
             : (
               <>
-                {c.status === 'live' && <TrackButton room={c.room} className="lime sm" />}
+                <TrackButton room={c.room} className="lime sm" />
                 <button type="button" className={`abtn sm ${c.status === 'live' ? '' : 'lime'}`} onClick={() => set({ panel: { kind: 'chat', id: c.room } })}>Open chat</button>
               </>
             )}
@@ -105,7 +105,7 @@ function PostCard({ post }: { post: Post }) {
 const TABS = ['Upcoming', 'Live', 'Past', 'My posts'] as const
 const NOTHING: Record<(typeof TABS)[number], string> = {
   Upcoming: 'No rides planned. Connect with someone on the map to get started.',
-  Live: 'Nothing right now. Rides show up here 30 minutes before they start.',
+  Live: 'Nothing right now. Rides show up here 45 minutes before they start.',
   Past: 'Rides you finish will be kept here.',
   'My posts': "You haven't posted a route yet.",
 }

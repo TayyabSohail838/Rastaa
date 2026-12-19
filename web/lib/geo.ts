@@ -65,6 +65,29 @@ export function along(line: Line, p: LatLng) {
   return out
 }
 
+/** Drops points that stay within `tol` metres of the line. A road across the country has 20,000 points and needs far fewer. */
+export function thin(line: Line, tol = Math.max(10, lengthM(line) / 20000)): Line {
+  const keep = new Set([0, line.length - 1])
+  const todo: [number, number][] = [[0, line.length - 1]]
+  for (let part = todo.pop(); part; part = todo.pop()) {
+    const [a, b] = part
+    const k = Math.cos(line[a][1] * RAD)
+    const xy = (i: number) => [(line[i][0] - line[a][0]) * RAD * k * 6371000, (line[i][1] - line[a][1]) * RAD * 6371000]
+    const [bx, by] = xy(b)
+    const len = bx * bx + by * by
+    let far = tol
+    let at = -1
+    for (let i = a + 1; i < b; i++) {
+      const [x, y] = xy(i)
+      const f = len ? Math.max(0, Math.min(1, (x * bx + y * by) / len)) : 0
+      const d = Math.hypot(x - f * bx, y - f * by)
+      if (d > far) { far = d; at = i }
+    }
+    if (at > 0) { keep.add(at); todo.push([a, at], [at, b]) }
+  }
+  return line.filter((_, i) => keep.has(i))
+}
+
 /** Points every `step` metres, so routes drawn with few points compare fairly. */
 function sample(line: Line, step: number): Line {
   const n = Math.max(2, Math.min(160, Math.round(lengthM(line) / step)))
@@ -119,3 +142,6 @@ export function roughRoute(a: LatLng, b: LatLng): Line {
 }
 
 export const km = (m: number) => (m < 950 ? `${Math.max(50, Math.round(m / 50) * 50)} m` : `${(m / 1000).toFixed(1)} km`)
+
+/** Rough driving minutes: slow inside a city, up to 75 km/h between cities. The backend uses the same rule. */
+export const driveMin = (m: number) => (m / 1000 / Math.min(75, 25 + m / 2000)) * 60
