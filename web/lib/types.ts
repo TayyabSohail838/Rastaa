@@ -91,7 +91,12 @@ export type Notice = {
   open?: PanelRef
 }
 
-export type PanelRef = { kind: 'person'; id: string } | { kind: 'chat'; id: string }
+export type PanelRef = { kind: 'person'; id: string } | { kind: 'chat'; id: string } | { kind: 'track'; id: string }
+
+/** What sharing rides has saved, named as `my_impact()` returns it. */
+export type Impact = { points: number; rides_taken: number; riders_helped: number; km_shared: number; pkr_saved: number; co2_kg_saved: number }
+export type Leader = Pick<Person, 'id' | 'name' | 'verified' | 'uni'> & { points: number; me?: boolean }
+export type Community = { rides_shared: number; km_shared: number; pkr_saved: number; co2_kg_saved: number }
 
 export type Profile = {
   name: string

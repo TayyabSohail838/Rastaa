@@ -5,6 +5,7 @@ import { isSeated, useApp } from '@/lib/store'
 import type { Message } from '@/lib/types'
 import { Icon, Pin } from './Icons'
 import { Dropdown } from './TopBar'
+import { TrackButton } from './TrackPanel'
 import { Avatar, Verified } from './ui'
 
 const QUICK = ['On my way', '5 min', 'At the gate']
@@ -118,6 +119,7 @@ export function ChatPanel({ room }: { room: string }) {
       {open ? (
         <div className="shrink-0 border-t-[1.5px] border-ink p-3">
           {canConfirm && <button type="button" className="abtn lime mb-2 w-full" onClick={() => confirm(room)}>Confirm ride</button>}
+          {live && <TrackButton room={room} className="lime mb-2 w-full" />}
           {live && (
             <div className="mb-2 flex gap-2">
               <button type="button" aria-pressed={lead.arrival === 'here'} className="chip min-h-10 grow" onClick={() => arrive(room, 'here')}>I&apos;m here</button>

@@ -1,6 +1,6 @@
 # Rastaa backend: guide for the frontend
 
-The backend is Supabase. It now follows `docs/dashboard.md`, and functions return JSON in the shapes of `web/lib/types.ts`, and the dashboard already uses it: `web/lib/backend.ts` makes the calls below and puts the answers in the store. Still without a screen: live tracking, the share page, points and savings.
+The backend is Supabase. It now follows `docs/dashboard.md`, and functions return JSON in the shapes of `web/lib/types.ts`, and the dashboard already uses it: `web/lib/backend.ts` makes the calls below and puts the answers in the store. Live tracking is in `web/lib/track.ts`, and points and savings are on `/impact`. Still without a screen: the share page.
 
 - Call everything with `supabase.rpc(name, args)`. Tables can't be written directly.
 - Every error has a message you can show as it is: `toast(error.message)`.

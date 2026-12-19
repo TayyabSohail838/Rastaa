@@ -9,10 +9,12 @@ import { LIVE } from '@/lib/auth'
 import { bearing, overlap } from '@/lib/geo'
 import { nameOf, roadRoute } from '@/lib/places'
 import { findOther, isSeated, useApp, useShown, useView } from '@/lib/store'
+import { driverPost, isDriver, spotOf, useRideFeeds, useTrack } from '@/lib/track'
 import type { LatLng, Line, Other } from '@/lib/types'
 import { ClusterMarker, PersonMarker, YouMarker } from './ArrowMarker'
 import { Icon, Pin } from './Icons'
 import { RouteLayer } from './RouteLayer'
+import { DriverMarkers } from './TrackPanel'
 
 export const MAP_STYLE = 'https://tiles.openfreemap.org/styles/positron'
 const NONE: Line = []
@@ -57,7 +59,7 @@ export function LiveMap() {
   const [start] = useState(center)
 
   // Who is in focus: the one you point at, or whoever the side panel is about.
-  const room = panel?.kind === 'chat' ? conns.filter((c) => c.room === panel.id) : []
+  const room = panel?.kind === 'chat' || panel?.kind === 'track' ? conns.filter((c) => c.room === panel.id) : []
   const focus = hover ?? (panel?.kind === 'person' ? panel.id : room[0]?.other.post.id) ?? null
   const other = useApp((s) => (focus ? findOther(s, focus) : undefined))
   const conn = conns.find((c) => c.other.post.id === focus && c.status !== 'done')
@@ -69,7 +71,11 @@ export function LiveMap() {
     const kept = conns.filter((c) => isSeated(c) && c.mine.mode === mode).map((c) => c.other)
     return [...kept, ...others.filter((o) => !kept.some((k) => k.person.id === o.person.id))]
   }, [location, conns, mode, others])
-  const groups = useMemo(() => cluster(shown, zoom, focus), [shown, zoom, focus])
+  // A driver who is on the move has their own marker instead of the arrow at their start.
+  useRideFeeds()
+  const moving = useTrack((s) => conns.filter((c) => c.status === 'live' && !isDriver(c) && spotOf(s.spots, c)).map((c) => c.other.post.id).join())
+  const groups = useMemo(() => cluster(shown.filter((o) => !moving.split(',').includes(o.post.id)), zoom, focus), [shown, moving, zoom, focus])
+  const tracked = panel?.kind === 'track' ? room[0] : undefined
 
   // People who turn up after your post went live drop in. Everyone else just fades in.
   const [known, setKnown] = useState<{ scope: string; ids: Set<string> }>({ scope: '', ids: new Set() })
@@ -115,6 +121,18 @@ export function LiveMap() {
     return () => clearTimeout(t)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fresh, ready, mine?.id])
+
+  useEffect(() => {
+    const line = tracked && driverPost(tracked).route
+    if (!line?.length || !ready) return
+    const xs = line.map((p) => p[0])
+    const ys = line.map((p) => p[1])
+    ref.current?.fitBounds([[Math.min(...xs), Math.min(...ys)], [Math.max(...xs), Math.max(...ys)]], {
+      padding: innerWidth >= 768 ? { left: 460, right: 420, top: 130, bottom: 110 } : { left: 40, right: 40, top: 110, bottom: innerHeight * 0.55 + 20 }, duration: 900, maxZoom: 15,
+    })
+    // Only when the ride opens, so you can still move the map yourself.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tracked?.room, ready])
 
   // Arrows near the pointer lean towards it a little.
   useEffect(() => {
@@ -168,7 +186,7 @@ export function LiveMap() {
         onZoom={(e) => { const z = Math.round(e.viewState.zoom * 4) / 4; if (z !== zoom) setZoom(z) }}
         onClick={(e) => void pick(e.lngLat)}
       >
-        <RouteLayer mine={mine?.route ?? NONE} fresh={!!mine && fresh === mine.id} theirs={theirs} shared={shared} />
+        <RouteLayer mine={tracked?.mine.route ?? mine?.route ?? NONE} fresh={!!mine && fresh === mine.id} theirs={theirs} shared={shared} />
         {/* Arrows that leave fade out: time slider, mode switch, filters, expired posts. */}
         <AnimatePresence>
         {groups.map((g) => g.length > 1
@@ -181,6 +199,7 @@ export function LiveMap() {
             <span className={fresh === mine.id ? 'arrive block' : 'block'}><Pin /></span>
           </Marker>
         )}
+        <DriverMarkers />
         {pickup && (
           <Marker longitude={pickup.lng} latitude={pickup.lat} anchor="bottom" style={{ zIndex: 4, pointerEvents: 'none' }}>
             <span className="arrive flex flex-col items-center"><span className="tag mb-1 rounded-md bg-ink px-2 py-1 text-white">Pickup</span><Pin /></span>

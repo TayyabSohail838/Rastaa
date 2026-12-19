@@ -5,6 +5,7 @@ import { clock } from './format'
 import { allowed, findMatches } from './match'
 import { alongRoute, nearby, pastRides, PEOPLE, replyTo, sameRoute } from './mock'
 import { FALLBACK } from './places'
+import { savings } from './savings'
 import type { Connection, LatLng, Match, Message, Mode, Notice, Other, PanelRef, Place, Post, Prefs, Profile } from './types'
 
 export type Sort = 'best' | 'soonest' | 'closest'
@@ -90,6 +91,10 @@ const EMPTY: Saved = {
     prefs: DEFAULT_PREFS, places: [], emergency: { name: '', phone: '' },
   },
 }
+
+/** Shown when a ride is finished. */
+export const savedText = (km: number, pkr: number, points: number) =>
+  `You shared ${km} km and saved about Rs ${pkr} of fuel${points ? `. You earned ${points} points` : ''}`
 
 let n = 0
 const uid = () => `${Date.now().toString(36)}${(++n).toString(36)}`
@@ -268,6 +273,8 @@ export const useApp = create<App>()(
           if (!done.length) return
           set({ panel: { kind: 'person', id: done[0].other.post.id } })
           close(done)
+          const sum = savings(done)
+          if (sum.pkr_saved > 0) get().toast(savedText(sum.km_shared, sum.pkr_saved, sum.points), 'accepted')
         },
         rate: (id, up, tags) => {
           patch((c) => c.id === id, { rating: { up, tags } })

@@ -47,6 +47,24 @@ export function slice(line: Line, from: number, to: number): Line {
   return out
 }
 
+/** How far along a line its closest point to `p` is, in metres from the start. */
+export function along(line: Line, p: LatLng) {
+  let best = Infinity
+  let out = 0
+  let run = 0
+  const k = Math.cos(p.lat * RAD)
+  for (let i = 1; i < line.length; i++) {
+    const [a, b] = [line[i - 1], line[i]]
+    const [dx, dy] = [(b[0] - a[0]) * k, b[1] - a[1]]
+    const t = Math.min(1, Math.max(0, ((p.lng - a[0]) * k * dx + (p.lat - a[1]) * dy) / (dx * dx + dy * dy || 1)))
+    const d = metres(p, { lng: a[0] + (b[0] - a[0]) * t, lat: a[1] + dy * t })
+    const len = metres(at(a), at(b))
+    if (d < best) { best = d; out = run + len * t }
+    run += len
+  }
+  return out
+}
+
 /** Points every `step` metres, so routes drawn with few points compare fairly. */
 function sample(line: Line, step: number): Line {
   const n = Math.max(2, Math.min(160, Math.round(lengthM(line) / step)))

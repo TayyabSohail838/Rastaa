@@ -8,6 +8,7 @@ import { findOther, isSeated, useApp, useView } from '@/lib/store'
 import type { Connection, Other, Post } from '@/lib/types'
 import { Icon } from './Icons'
 import { newPost } from './MatchesPanel'
+import { TrackButton } from './TrackPanel'
 import { Avatar, RouteSketch, Verified } from './ui'
 
 const TAGS = { up: ['On time', 'Good company', 'Safe driving'], down: ['Late', 'No-show', 'Unsafe'] }
@@ -101,6 +102,7 @@ function Actions({ other, conn, mine }: { other: Other; conn?: Connection; mine:
     case 'live':
       return (
         <div className="flex w-full flex-wrap gap-2">
+          <TrackButton room={conn.room} className="w-full" />
           <button type="button" aria-pressed={conn.arrival === 'here'} className="chip min-h-11 grow" onClick={() => arrive(conn.room, 'here')}>I&apos;m here</button>
           <button type="button" aria-pressed={conn.arrival === 'late'} className="chip min-h-11 grow" onClick={() => arrive(conn.room, 'late')}>Running late</button>
           {chat}

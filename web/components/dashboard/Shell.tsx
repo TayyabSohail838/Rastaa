@@ -17,7 +17,7 @@ import { SidePanel } from './SidePanel'
 import { TopBar } from './TopBar'
 import { Lanes } from './ui'
 
-const NAV: [string, string, IconName][] = [['/dashboard', 'Map', 'map'], ['/rides', 'My rides', 'rides'], ['/ride-again', 'Ride again', 'again'], ['/profile', 'Profile', 'profile']]
+const NAV: [string, string, IconName][] = [['/dashboard', 'Map', 'map'], ['/rides', 'My rides', 'rides'], ['/ride-again', 'Ride again', 'again'], ['/impact', 'Impact', 'impact'], ['/profile', 'Profile', 'profile']]
 
 function LeftRail() {
   const path = usePathname()
@@ -43,6 +43,8 @@ export default function Shell({ children }: { children: ReactNode }) {
   const { mode, picking, location, set } = useApp()
   const started = useRef(false)
   const onMap = path === '/dashboard'
+  // A tracked ride needs the map, so on phones the list and its controls step aside.
+  const tracking = useApp((s) => s.panel?.kind === 'track')
 
   useEffect(() => {
     if (!started.current) {
@@ -94,12 +96,14 @@ export default function Shell({ children }: { children: ReactNode }) {
           {!picking && (
             <>
               <LeftRail />
-              {onMap && <MatchesPanel />}
-              {onMap && location !== 'asking' && (
-                <div className="absolute z-10 max-md:inset-x-3 max-md:top-[82px] md:bottom-[76px] md:left-[446px] md:w-[min(400px,calc(100vw-460px))] lg:bottom-3 lg:w-[min(400px,calc(100vw-650px))]"><TimeSlider /></div>
-              )}
-              {onMap && <button type="button" onClick={newPost} className="abtn lime absolute right-3 z-20 min-h-[52px] px-6 text-base shadow-[0_6px_24px_rgb(10_10_10/0.18)] max-md:hidden md:bottom-3"><Icon name="plus" />{mode === 'need' ? 'Post a request' : 'Post a trip'}</button>}
-              {onMap && <button type="button" onClick={newPost} aria-label={mode === 'need' ? 'Post a request' : 'Post a trip'} className="abtn lime absolute right-3 top-[134px] z-20 min-h-11 px-4 shadow-[0_6px_24px_rgb(10_10_10/0.18)] md:hidden"><Icon name="plus" />Post</button>}
+              <div className={tracking ? 'contents max-md:hidden' : 'contents'}>
+                {onMap && <MatchesPanel />}
+                {onMap && location !== 'asking' && (
+                  <div className="absolute z-10 max-md:inset-x-3 max-md:top-[82px] md:bottom-[76px] md:left-[446px] md:w-[min(400px,calc(100vw-460px))] lg:bottom-3 lg:w-[min(400px,calc(100vw-650px))]"><TimeSlider /></div>
+                )}
+                {onMap && <button type="button" onClick={newPost} className="abtn lime absolute right-3 z-20 min-h-[52px] px-6 text-base shadow-[0_6px_24px_rgb(10_10_10/0.18)] max-md:hidden md:bottom-3"><Icon name="plus" />{mode === 'need' ? 'Post a request' : 'Post a trip'}</button>}
+                {onMap && <button type="button" onClick={newPost} aria-label={mode === 'need' ? 'Post a request' : 'Post a trip'} className="abtn lime absolute right-3 top-[134px] z-20 min-h-11 px-4 shadow-[0_6px_24px_rgb(10_10_10/0.18)] md:hidden"><Icon name="plus" />Post</button>}
+              </div>
               {!onMap && children}
             </>
           )}

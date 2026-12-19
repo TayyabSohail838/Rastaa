@@ -12,11 +12,12 @@ import { Arrow, Icon } from './Icons'
 import { newPost } from './MatchesPanel'
 import { PlaceInput } from './PlaceInput'
 import { PrefFields } from './PostModal/PrefFields'
+import { TrackButton } from './TrackPanel'
 import { useLogOut } from './TopBar'
 import { Avatar, Choice, Verified } from './ui'
 
 /** A section slides over the left of the map. The map stays visible beside it. */
-const Section = ({ title, children }: { title: string; children: ReactNode }) => (
+export const Section = ({ title, children }: { title: string; children: ReactNode }) => (
   <motion.main
     initial={{ opacity: 0, x: -24 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.25, ease: 'easeOut' }}
     className="float scroll-slim absolute z-20 overflow-y-auto p-4 max-md:inset-x-0 max-md:bottom-[60px] max-md:top-[74px] max-md:rounded-none max-md:border-x-0 md:bottom-3 md:left-[84px] md:top-[84px] md:w-[min(520px,calc(100vw-100px))] md:p-6"
@@ -60,7 +61,12 @@ function RideCard({ group }: { group: Connection[] }) {
             </>
           ) : c.status === 'sent' || c.status === 'received'
             ? <button type="button" className="abtn sm" onClick={() => set({ panel: { kind: 'person', id: c.other.post.id } })}>{c.status === 'sent' ? 'View request' : 'Answer'}</button>
-            : <button type="button" className="abtn lime sm" onClick={() => set({ panel: { kind: 'chat', id: c.room } })}>Open chat</button>}
+            : (
+              <>
+                {c.status === 'live' && <TrackButton room={c.room} className="lime sm" />}
+                <button type="button" className={`abtn sm ${c.status === 'live' ? '' : 'lime'}`} onClick={() => set({ panel: { kind: 'chat', id: c.room } })}>Open chat</button>
+              </>
+            )}
         </div>
         {rating && !c.rating && <div className="mt-4 border-t border-ink/15 pt-4"><Rate conn={c} /></div>}
       </div>

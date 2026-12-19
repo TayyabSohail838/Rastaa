@@ -82,6 +82,9 @@ export const sameRoute = (mine: Post, personId: string): Other => {
   return { person: p, post: { ...o, id: `again-${mine.id}`, time: mine.time, from: mine.from, to: mine.to, seats: mine.mode === 'need' ? Math.max(1, mine.seats) : 1 } }
 }
 
+/** The trips in the demo history where you drove, by position in the list. */
+const DROVE = [3]
+
 /** A short demo history, so My rides and Ride again aren't empty. */
 export function pastRides(center: LatLng, now: number): Connection[] {
   const home = { ...center, label: 'Home' }
@@ -99,8 +102,13 @@ export function pastRides(center: LatLng, now: number): Connection[] {
       prefs: { gender: 'any', verifiedOnly: false, cost: { type: 'split' } }, status: 'expired', route,
     }
     const o = post(byId[id], 'going', id === 'hamza' ? 0 : 1, from, to, route, Date.parse(time))
+    const theirs: Post = { ...o, id: `past-${i}`, from, to, time }
+    const drove = DROVE.includes(i)
     return {
-      id: `past-${i}`, room: `past-${i}`, mine, other: { person: byId[id], post: { ...o, id: `past-${i}`, from, to, time } }, time,
+      id: `past-${i}`, room: `past-${i}`, time,
+      mine: drove ? { ...mine, mode: 'going', vehicle: 'car' } : mine,
+      other: { person: byId[id], post: drove ? { ...theirs, mode: 'need', vehicle: undefined, seats: 1 } : theirs },
+      ...(drove ? { driverLocation: { lat: to.lat, lng: to.lng } } : {}),
       status: 'done', theirs: 'up', ...(rated ? { rating: { up: true, tags: [] } } : {}),
     }
   })

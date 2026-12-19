@@ -55,6 +55,6 @@ Add `?view=flat` to the URL to preview the version for devices that can't run 3D
 Without those values, `npm run dev` shows the screens in preview mode: any 6 digits work and nothing is sent. A production build shows "Accounts aren't switched on yet" instead.
 
 ### Dashboard
-`/dashboard`, `/rides`, `/ride-again` and `/profile`, built from [docs/dashboard.md](docs/dashboard.md). Logging in takes you there.
+`/dashboard`, `/rides`, `/ride-again`, `/impact` (points and savings) and `/profile`, built from [docs/dashboard.md](docs/dashboard.md). Logging in takes you there.
 With the two Supabase values in `web/.env.local`, everything is real: `web/lib/backend.ts` replaces the actions in `web/lib/store.ts` with backend calls and listens for live updates. Without them, `npm run dev` runs a demo with invented people (`web/lib/mock.ts`), saved in this browser only.
 Map tiles come from OpenFreeMap, place search from Photon and road routes from the public OSRM server, so those parts need internet.

@@ -1,6 +1,9 @@
 import { supabase } from './auth'
-import { useApp, type App, type NewPost } from './store'
-import type { Connection, Match, Message, Notice, Other, Post, Profile } from './types'
+import { PEOPLE } from './mock'
+import { savings } from './savings'
+import { savedText, useApp, type App, type NewPost } from './store'
+import { saveLatest } from './track'
+import type { Community, Connection, Impact, Leader, Match, Message, Notice, Other, Post, Profile } from './types'
 
 // The real data behind the dashboard. `startLive` swaps the demo actions in `store.ts` for calls to
 // Supabase. Every function is described in docs/BACKEND.md.
@@ -239,10 +242,11 @@ const actions: Partial<App> = {
   arrive: (room, arrival) => void act(`arrive${room}`, async () => { await rpc('set_arrival', { p_room: room, p_arrival: arrival }); await quietly(loadConns, loadMessages) }),
   finish: (room) => void act(`finish${room}`, async () => {
     const first = get().conns.find((c) => c.room === room && c.status === 'live')
-    const sum = await rpc<{ kmShared: number; pkrSaved: number }>('finish_ride', { p_room: room })
+    await saveLatest(room)
+    const sum = await rpc<{ kmShared: number; pkrSaved: number; pointsAwarded: number }>('finish_ride', { p_room: room })
     await quietly(loadConns, loadPosts)
     if (first) useApp.setState({ panel: { kind: 'person', id: first.other.post.id } })
-    if (sum.pkrSaved > 0) get().toast(`You shared ${sum.kmShared} km and saved about Rs ${sum.pkrSaved} of fuel`, 'accepted')
+    if (sum.pkrSaved > 0) get().toast(savedText(sum.kmShared, sum.pkrSaved, first?.mine.mode === 'going' ? sum.pointsAwarded : 0), 'accepted')
   }),
   rate: (id, up, tags) => void act(`rate${id}`, async () => { await rpc('rate_ride', { p_id: id, p_up: up, p_tags: tags }); await quietly(loadConns, loadNotices) }),
 
@@ -314,6 +318,23 @@ export async function stopLive() {
   seen = null
   stopWatching()
   stopWatching = () => {}
+}
+
+/** Points and savings. In the demo they come from your demo rides, and there are no community totals. */
+export async function loadImpact(): Promise<{ mine: Impact; leaders: Leader[]; community: Community | null } | string> {
+  if (!supabase) {
+    const { conns, profile } = get()
+    const mine = savings(conns.filter((c) => c.status === 'done'))
+    const others: Leader[] = PEOPLE.slice(0, 6).map((p) => ({ ...p, points: p.rides * 4 }))
+    const you: Leader[] = mine.points ? [{ id: 'me', name: profile.name || 'You', verified: profile.emailStatus === 'verified', uni: profile.uni, points: mine.points, me: true }] : []
+    return { mine, leaders: [...others, ...you].sort((a, b) => b.points - a.points), community: null }
+  }
+  try {
+    const [mine, leaders, community] = await Promise.all([rpc<Impact>('my_impact'), rpc<Leader[]>('leaderboard', { p_limit: 10 }), rpc<Community>('community_impact')])
+    return { mine, leaders: leaders.map((p) => ({ ...p, me: p.id === me })), community }
+  } catch (e) {
+    return problem(e)
+  }
 }
 
 /** Reads your profile again, after your email was verified. */
