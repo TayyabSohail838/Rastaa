@@ -54,6 +54,9 @@ textarea.input { padding-block: 10px; resize: none; }
 /* The lime arrow stands in for the pointer, except where you type or drag. */
 .app-arrow, .app-arrow * { cursor: none !important; }
 .app-arrow :is(input, textarea) { cursor: auto !important; }
+.app-arrow .maplibregl-canvas-container, .app-arrow .maplibregl-canvas-container * { cursor: grab !important; }
+.app-arrow .maplibregl-canvas-container:active, .app-arrow .maplibregl-canvas-container:active * { cursor: grabbing !important; }
+.app-arrow .maplibregl-canvas-container button, .app-arrow .maplibregl-canvas-container button * { cursor: pointer !important; }
 
 .maplibregl-map { font: inherit; }
 @media (prefers-reduced-motion: reduce) {

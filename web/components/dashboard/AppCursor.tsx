@@ -2,7 +2,8 @@
 import { useEffect, useRef } from 'react'
 import { Arrow } from './Icons'
 
-/** The landing page's lime arrow, calmer: no trails, no pull. Hidden on touch and over text fields. */
+/** The landing page's lime arrow, calmer: no trails, no pull. Hidden on touch, over text fields and over the map,
+ * where a drawn cursor trails behind the mouse and makes dragging feel slow. */
 export function AppCursor() {
   const ref = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -26,7 +27,7 @@ export function AppCursor() {
         ;[lx, ly] = [e.clientX, e.clientY]
       }
       ;[x, y] = [e.clientX, e.clientY]
-      el.style.opacity = e.target instanceof Element && e.target.closest('input, textarea') ? '0' : '1'
+      el.style.opacity = e.target instanceof Element && e.target.closest('input, textarea, .maplibregl-canvas-container') ? '0' : '1'
       if (!raf) raf = requestAnimationFrame(draw)
     }
     const out = () => { el.style.opacity = '0' }

@@ -3,6 +3,7 @@ import 'maplibre-gl/dist/maplibre-gl.css'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Map, { Marker, type MapRef } from 'react-map-gl/maplibre'
 import { AnimatePresence } from 'motion/react'
+import { useShallow } from 'zustand/react/shallow'
 import '@/lib/maplibre'
 import { learnAreas } from '@/lib/area'
 import { LIVE } from '@/lib/auth'
@@ -29,6 +30,12 @@ export function tint(map: ReturnType<MapRef['getMap']>) {
   for (const id of ['water_name_point_label', 'water_name_line_label']) paint(id, 'text-color', '#6d6d6d')
 }
 
+/** Zooms further for each turn of the wheel or swipe on a trackpad than MapLibre does by default. */
+function quicken(map: ReturnType<MapRef['getMap']>) {
+  map.scrollZoom.setWheelZoomRate(1 / 220) // mouse wheel, default 1/450
+  map.scrollZoom.setZoomRate(1 / 55) // trackpad, default 1/100
+}
+
 /** On phones the list covers the lower half, so aim a little above it. */
 const aim = (): [number, number] => [0, innerWidth < 768 ? -70 : 0]
 
@@ -53,7 +60,11 @@ export function LiveMap() {
   const [ready, setReady] = useState(false)
   const [failed, setFailed] = useState(false)
   const [zoom, setZoom] = useState(13)
-  const { center, location, hover, panel, conns, fresh, picking, fly, found, mode, set } = useApp()
+  // Only what the map draws, so clocks and toasts elsewhere don't redraw it.
+  const { center, location, hover, panel, conns, fresh, picking, fly, found, mode, set } = useApp(useShallow((s) => ({
+    center: s.center, location: s.location, hover: s.hover, panel: s.panel, conns: s.conns, fresh: s.fresh,
+    picking: s.picking, fly: s.fly, found: s.found, mode: s.mode, set: s.set,
+  })))
   const { mine } = useView()
   const { others, matches } = useShown()
   const [start] = useState(center)
@@ -142,6 +153,7 @@ export function LiveMap() {
     let raf = 0
     const move = (e: PointerEvent) => {
       cancelAnimationFrame(raf)
+      if (e.buttons) return // dragging the map
       raf = requestAnimationFrame(() => {
         for (const el of box.querySelectorAll<HTMLElement>('.lean')) {
           const r = el.parentElement!.getBoundingClientRect()
@@ -181,7 +193,7 @@ export function LiveMap() {
       <Map
         ref={ref} mapStyle={MAP_STYLE} initialViewState={{ longitude: start.lng, latitude: start.lat, zoom: 13 }}
         dragRotate={false} pitchWithRotate={false} touchPitch={false} attributionControl={{ compact: true }}
-        onLoad={(e) => { tint(e.target); setReady(true); setFailed(false) }} onIdle={readAreas}
+        onLoad={(e) => { tint(e.target); quicken(e.target); setReady(true); setFailed(false) }} onIdle={readAreas}
         onError={() => { if (!ready) setFailed(true) }}
         onZoom={(e) => { const z = Math.round(e.viewState.zoom * 4) / 4; if (z !== zoom) setZoom(z) }}
         onClick={(e) => void pick(e.lngLat)}
