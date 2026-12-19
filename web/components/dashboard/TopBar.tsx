@@ -7,6 +7,7 @@ import { logOut } from '@/lib/auth'
 import { stopLive } from '@/lib/backend'
 import { useApp } from '@/lib/store'
 import type { Mode } from '@/lib/types'
+import { Chats } from './Chats'
 import { Icon } from './Icons'
 import { Notifications } from './Notifications'
 import { PlaceInput } from './PlaceInput'
@@ -92,7 +93,7 @@ export function TopBar() {
   const leave = useLogOut()
   return (
     <header className="float absolute inset-x-3 top-3 z-30 flex h-[60px] items-center gap-3 px-2 sm:pl-4 short:inset-x-2 short:top-2 short:h-[52px]">
-      <Link href="/dashboard" aria-label="Rastaa, map" className="font-display text-xl tracking-tight max-sm:text-[15px]">RASTAA</Link>
+      <Link href="/dashboard" aria-label="Rastaa, map" className="font-display text-xl tracking-tight max-sm:text-[15px] max-[420px]:hidden">RASTAA</Link>
       <div className="md:absolute md:left-1/2 md:-translate-x-1/2"><ModeToggle /></div>
       <div className="ml-auto flex items-center gap-1">
         <div className="w-56 max-lg:hidden xl:w-72">
@@ -101,6 +102,7 @@ export function TopBar() {
             onPick={(p) => { set({ found: p, fly: p }); setQ(''); if (location.pathname !== '/dashboard') router.push('/dashboard') }}
           />
         </div>
+        <Chats />
         <Notifications />
         <span className="max-md:hidden">
           <Dropdown label="Your account" button={<Avatar name={profile.name || 'You'} className="size-9 text-sm" />} className="w-56 p-2">
