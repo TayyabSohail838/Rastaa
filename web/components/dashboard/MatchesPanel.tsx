@@ -148,7 +148,7 @@ export function MatchesPanel() {
               : <MatchCard key={o.post.id} other={o} />)}
             {!list.length && (mine ? <NoMatches mine={mine} filtered={all.length > 0} /> : (
               <div className="py-2">
-                <p className="font-semibold">Nobody fits these filters.</p>
+                <p className="font-semibold">{filters.length > 0 || leavingBy < 180 ? 'Nobody fits these filters.' : "Nobody near you yet. Post your route and we'll ping you when someone matches."}</p>
                 {(filters.length > 0 || leavingBy < 180) && <button type="button" className="abtn lime sm mt-3" onClick={() => set({ filters: [], leavingBy: 180 })}>Clear filters</button>}
               </div>
             ))}

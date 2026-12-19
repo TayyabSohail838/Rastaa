@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { motion } from 'motion/react'
 import { logOut } from '@/lib/auth'
+import { stopLive } from '@/lib/backend'
 import { useApp } from '@/lib/store'
 import type { Mode } from '@/lib/types'
 import { Icon } from './Icons'
@@ -76,6 +77,7 @@ export function Dropdown({ label, button, children, className = '' }: { label: s
 export function useLogOut() {
   const router = useRouter()
   return async () => {
+    await stopLive()
     await logOut()
     useApp.getState().reset()
     router.push('/')

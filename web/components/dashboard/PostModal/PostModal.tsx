@@ -92,10 +92,11 @@ function Popup({ draft }: { draft: Draft }) {
     if (!(await form.trigger())) return setStep(Math.max(0, STEP_FIELDS.findIndex((f) => f.some((k) => form.getFieldState(k).invalid))))
     setBusy(true)
     const route = await roadRoute(v.from, v.to)
-    publish({
+    const done = await publish({
       mode: v.mode, from: v.from, to: v.to, time: new Date(`${v.date}T${v.time}`).toISOString(), flexMin: v.flexMin, repeatDays: v.repeats ? v.repeatDays : undefined,
       vehicle: v.mode === 'going' ? v.vehicle : undefined, seats: v.seats, prefs: toPrefs(v), notes: v.notes.trim() || undefined, route,
     }, { edit: draft.edit, direct: draft.direct?.id })
+    if (done === false) setBusy(false)
   }
   const swap = () => {
     const { from, to } = v

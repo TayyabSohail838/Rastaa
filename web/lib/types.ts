@@ -18,12 +18,12 @@ export type Prefs = {
 export type Person = {
   id: string
   name: string
-  gender: Gender
+  gender?: Gender | null
   verified: boolean
   uni?: string
   bio: string
   rides: number
-  thumbsUp: number // percent
+  thumbsUp?: number // percent. Missing until somebody has rated them.
 }
 
 export type Post = {
@@ -37,6 +37,7 @@ export type Post = {
   repeatDays?: number[] // 0 = Sunday
   vehicle?: Vehicle // going only
   seats: number
+  seatsLeft?: number // going only, from the backend
   prefs: Prefs
   notes?: string
   status: 'live' | 'paused' | 'expired'
@@ -58,12 +59,17 @@ export type Connection = {
   pickup?: Place
   time: string
   youConfirmed?: boolean
+  theyConfirmed?: boolean
   arrival?: 'here' | 'late'
   rating?: { up: boolean; tags: string[] }
   /** What they said about riding with you. */
   theirs?: 'up' | 'down'
   /** The "starting now" notice was sent. */
   started?: boolean
+  /** Only from the backend. The link is /share/<token>, the location is the driver's while the ride is live. */
+  shareToken?: string
+  driverLocation?: LatLng
+  driverLocationAt?: string
 }
 
 export type Message = {

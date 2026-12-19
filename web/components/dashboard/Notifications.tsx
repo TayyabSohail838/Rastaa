@@ -11,11 +11,14 @@ const ICONS: Record<Notice['kind'], IconName> = { match: 'map', request: 'person
 export function Notifications() {
   const notices = useApp((s) => s.notices)
   const set = useApp((s) => s.set)
+  const read = useApp((s) => s.readNotices)
   const unread = notices.filter((x) => !x.read).length
   const today = new Date().setHours(0, 0, 0, 0)
   const groups = [['Today', notices.filter((x) => x.at >= today)], ['Earlier', notices.filter((x) => x.at < today)]] as const
-  const open = (id: string, panel?: PanelRef) =>
-    set({ notices: notices.map((x) => (x.id === id ? { ...x, read: true } : x)), ...(panel ? { panel } : {}) })
+  const open = (id: string, panel?: PanelRef) => {
+    read([id])
+    if (panel) set({ panel })
+  }
 
   return (
     <Dropdown
@@ -26,7 +29,7 @@ export function Notifications() {
         <>
           <div className="flex items-center justify-between px-4 pb-1 pt-3">
             <h2 className="font-display text-lg">Notifications</h2>
-            {unread > 0 && <button type="button" className="text-link text-sm" onClick={() => set({ notices: notices.map((x) => ({ ...x, read: true })) })}>Mark all read</button>}
+            {unread > 0 && <button type="button" className="text-link text-sm" onClick={() => read()}>Mark all read</button>}
           </div>
           <div className="scroll-slim max-h-[min(420px,60vh)] overflow-y-auto p-2">
             {!notices.length && <p className="px-2 pb-3 pt-1 text-mute">Nothing yet. Matches, requests and messages will show up here.</p>}

@@ -3,7 +3,8 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { motion, MotionConfig } from 'motion/react'
-import { account } from '@/lib/auth'
+import { account, logOut } from '@/lib/auth'
+import { startLive } from '@/lib/backend'
 import { FALLBACK, locate } from '@/lib/places'
 import { useApp } from '@/lib/store'
 import { AppCursor } from './AppCursor'
@@ -38,6 +39,7 @@ export default function Shell({ children }: { children: ReactNode }) {
   const path = usePathname()
   const router = useRouter()
   const [ready, setReady] = useState(false)
+  const [problem, setProblem] = useState<string | null>(null)
   const { mode, picking, location, set } = useApp()
   const started = useRef(false)
   const onMap = path === '/dashboard'
@@ -46,13 +48,20 @@ export default function Shell({ children }: { children: ReactNode }) {
     if (!started.current) {
       started.current = true
       void (async () => {
-        await useApp.persist.rehydrate()
         const who = await account()
         if (who === 'signed-out') return router.replace('/login')
+        if (who) {
+          const failed = await startLive()
+          if (failed === 'signed-out') {
+            await logOut()
+            return router.replace('/login')
+          }
+          if (failed) return setProblem(failed)
+        } else {
+          await useApp.persist.rehydrate()
+          useApp.getState().resume()
+        }
         const s = useApp.getState()
-        // A real account always wins over what was typed into the demo.
-        if (who) s.setProfile({ name: who.name || s.profile.name, gender: who.gender ?? s.profile.gender, email: who.email })
-        s.resume()
         setReady(true)
         const saved = () => s.profile.places[0] ?? s.posts[0]?.from ?? FALLBACK
         // If the permission question stays unanswered, show the map anyway.
@@ -74,6 +83,7 @@ export default function Shell({ children }: { children: ReactNode }) {
     return () => removeEventListener('keydown', esc)
   }, [picking, path, router, set])
 
+  if (problem) return <Splash problem={problem} />
   if (!ready) return <Splash />
   return (
     <MotionConfig reducedMotion="user">
@@ -122,6 +132,6 @@ function NoLocation() {
   )
 }
 
-export const Splash = () => (
-  <div className="grid min-h-dvh place-items-center bg-paper"><div className="w-56"><p className="font-display text-3xl">RASTAA</p><Lanes label="Loading the map" /></div></div>
+export const Splash = ({ problem }: { problem?: string }) => (
+  <div className="grid min-h-dvh place-items-center bg-paper"><div className="w-56"><p className="font-display text-3xl">RASTAA</p>{problem ? <><p role="alert" className="my-4">{problem}</p><button type="button" className="abtn lime" onClick={() => location.reload()}>Try again</button></> : <Lanes label="Loading the map" />}</div></div>
 )

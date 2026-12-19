@@ -1,7 +1,7 @@
 import { metres, overlap } from './geo'
 import type { Gender, Match, Other, Post, Prefs, Profile } from './types'
 
-const welcomes = (pref: Prefs['gender'], g: Gender | null) => pref === 'any' || (pref === 'women' ? g === 'female' : g === 'male')
+const welcomes = (pref: Prefs['gender'], g?: Gender | null) => pref === 'any' || (pref === 'women' ? g === 'female' : g === 'male')
 
 /** Can these two see each other at all? Runs in both directions, for the map as well as for matches. */
 export const allowed = ({ person, post }: Other, me: Profile) =>

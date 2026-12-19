@@ -13,7 +13,7 @@ const REASONS = ['Made me uncomfortable', 'Fake profile', "Didn't show up", 'Som
 export function ChatPanel({ room }: { room: string }) {
   const all = useApp((s) => s.conns)
   const messages = useApp((s) => s.messages)
-  const { send, confirm, setTime, finish, arrive, block, toast, set } = useApp.getState()
+  const { send, confirm, setTime, finish, arrive, block, report, set } = useApp.getState()
   const conns = all.filter((c) => c.room === room && (isSeated(c) || c.status === 'done'))
   const list = messages.filter((m) => m.room === room)
   const [text, setText] = useState('')
@@ -36,8 +36,10 @@ export function ChatPanel({ room }: { room: string }) {
   const submit = (e: FormEvent) => {
     e.preventDefault()
     if (!text.trim()) return
-    send(room, text.trim())
+    const sent = text.trim()
     setText('')
+    // Give the words back when the message didn't go out.
+    void Promise.resolve(send(room, sent)).then((ok) => { if (ok === false) setText((now) => now || sent) })
   }
   const saveTime = (value: string) => {
     const at = new Date(`${toInputs(lead.time).date}T${value}`)
@@ -57,7 +59,7 @@ export function ChatPanel({ room }: { room: string }) {
               <Pin className="h-9 w-7 shrink-0" /><span><span className="block text-sm">Pickup point</span><strong>{m.text}</strong></span>
             </button>
           ) : m.kind === 'confirm' ? (
-            <div><strong className="block">{m.text}</strong><span className="text-sm">{day(lead.time)} at {clock(lead.time)} · {waiting ? 'waiting for an answer' : 'confirmed by both'}</span></div>
+            <div><strong className="block">{m.text}</strong><span className="text-sm">{day(lead.time)} at {clock(lead.time)} · {conns.some((c) => c.status === 'connected') ? 'waiting for an answer' : 'confirmed by both'}</span></div>
           ) : m.text}
         </div>
         <time className="mt-0.5 px-2 text-xs text-mute">{clock(m.at)}</time>
@@ -75,7 +77,7 @@ export function ChatPanel({ room }: { room: string }) {
             <div key={c.id} className="border-b border-ink/15 last:border-0">
               <button type="button" className="min-h-10 w-full rounded-lg px-3 text-left hover:bg-paper" onClick={() => set({ panel: { kind: 'person', id: c.other.post.id } })}>View {c.other.person.name}</button>
               <button type="button" className="min-h-10 w-full rounded-lg px-3 text-left hover:bg-paper" onClick={() => { setReporting(c.other.person.id); close() }}>Report {c.other.person.name}</button>
-              <button type="button" className="min-h-10 w-full rounded-lg px-3 text-left text-[#b62a10] hover:bg-paper" onClick={() => { block(c.other.person.id, c.other.person.name); toast(`${c.other.person.name} is blocked`) }}>Block {c.other.person.name}</button>
+              <button type="button" className="min-h-10 w-full rounded-lg px-3 text-left text-[#b62a10] hover:bg-paper" onClick={() => { block(c.other.person.id, c.other.person.name) }}>Block {c.other.person.name}</button>
             </div>
           ))}
         </Dropdown>
@@ -102,7 +104,7 @@ export function ChatPanel({ room }: { room: string }) {
         <div className="border-b-[1.5px] border-ink p-4">
           <p className="mb-2 font-semibold">What happened?</p>
           <div className="flex flex-wrap gap-2">
-            {REASONS.map((r) => <button key={r} type="button" className="chip" onClick={() => { setReporting(null); toast("Noted. This is a demo, so reports aren't sent to anyone yet.") }}>{r}</button>)}
+            {REASONS.map((r) => <button key={r} type="button" className="chip" onClick={() => { setReporting(null); report(reporting, r) }}>{r}</button>)}
             <button type="button" className="chip border-transparent underline" onClick={() => setReporting(null)}>Cancel</button>
           </div>
         </div>

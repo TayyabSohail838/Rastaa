@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { createJSONStorage, persist } from 'zustand/middleware'
+import { LIVE } from './auth'
 import { clock } from './format'
 import { allowed, findMatches } from './match'
 import { alongRoute, nearby, pastRides, PEOPLE, replyTo, sameRoute } from './mock'
@@ -47,20 +48,23 @@ type Live = {
   toasts: Notice[]
   fly: (LatLng & { zoom?: number }) | null
   found: Place | null
+  /** People from the backend, for this mode and post. Null in the demo, where `mock.ts` makes them up. */
+  remote: { mode: Mode; mine: string | null; others: Other[]; matches: Match[] } | null
 }
 type Actions = {
   set: (s: Partial<Live & Saved>) => void
   setProfile: (p: Partial<Profile>) => void
   setCenter: (c: LatLng, location: Live['location']) => void
   toast: (text: string, kind?: Notice['kind'], open?: PanelRef) => void
-  publish: (p: NewPost, opts: { edit?: string; direct?: string }) => void
+  publish: (p: NewPost, opts: { edit?: string; direct?: string }) => void | Promise<boolean>
   patchPost: (id: string, p: Partial<Post>) => void
   deletePost: (id: string) => void
   showPost: (id: string) => void
   connect: (other: Other) => void
   cancel: (id: string) => void
   answer: (id: string, yes: boolean) => void
-  send: (room: string, text: string) => void
+  /** Resolves to false when the message didn't go out. */
+  send: (room: string, text: string) => void | Promise<boolean>
   setPickup: (room: string, place: Place) => void
   setTime: (room: string, time: string) => void
   confirm: (room: string) => void
@@ -68,6 +72,10 @@ type Actions = {
   finish: (room: string) => void
   rate: (id: string, up: boolean, tags: string[]) => void
   block: (id: string, name: string) => void
+  unblock: (id: string) => void
+  report: (id: string, reason: string) => void
+  /** All of them when no ids are given. */
+  readNotices: (ids?: string[]) => void
   tick: () => void
   resume: () => void
   reset: () => void
@@ -152,7 +160,7 @@ export const useApp = create<App>()(
       return {
         ...EMPTY,
         bootAt: Date.now(), now: Date.now(), center: FALLBACK, location: 'asking', arrived: {}, fresh: null,
-        filters: [], sort: 'best', leavingBy: 180, hover: null, panel: null, draft: null, picking: null, toasts: [], fly: null, found: null,
+        filters: [], sort: 'best', leavingBy: 180, hover: null, panel: null, draft: null, picking: null, toasts: [], fly: null, found: null, remote: null,
 
         set: (s) => set(s),
         setProfile: (p) => set((s) => ({ profile: { ...s.profile, ...p } })),
@@ -266,11 +274,17 @@ export const useApp = create<App>()(
           const post = get().conns.find((c) => c.id === id)?.other.post.id
           set((s) => ({ notices: s.notices.map((x) => (x.kind === 'rate' && x.open?.id === post ? { ...x, read: true } : x)) }))
         },
-        block: (id, name) => set((s) => ({
-          blocked: [...s.blocked.filter((b) => b.id !== id), { id, name }],
-          conns: s.conns.filter((c) => c.other.person.id !== id || c.status === 'done'),
-          panel: null, hover: null,
-        })),
+        block: (id, name) => {
+          set((s) => ({
+            blocked: [...s.blocked.filter((b) => b.id !== id), { id, name }],
+            conns: s.conns.filter((c) => c.other.person.id !== id || c.status === 'done'),
+            panel: null, hover: null,
+          }))
+          get().toast(`${name} is blocked`)
+        },
+        unblock: (id) => set((s) => ({ blocked: s.blocked.filter((b) => b.id !== id) })),
+        report: () => get().toast("Noted. This is a demo, so reports aren't sent to anyone yet."),
+        readNotices: (ids) => set((s) => ({ notices: s.notices.map((x) => (!ids || ids.includes(x.id) ? { ...x, read: true } : x)) })),
 
         tick: () => {
           const now = Date.now()
@@ -306,7 +320,7 @@ export const useApp = create<App>()(
         },
         reset: () => {
           session++
-          set({ ...EMPTY, arrived: {}, panel: null, draft: null, picking: null, toasts: [], filters: [], found: null })
+          set({ ...EMPTY, arrived: {}, panel: null, draft: null, picking: null, toasts: [], filters: [], found: null, remote: null })
         },
       }
     },
@@ -318,7 +332,7 @@ export const useApp = create<App>()(
         const s = old as Saved
         return { ...s, conns: s.conns.map((c) => (c.id.startsWith('past-') ? { ...c, theirs: 'up', other: { ...c.other, post: { ...c.other.post, id: c.id } } } : c)) }
       },
-      storage: createJSONStorage(() => localStorage),
+      storage: createJSONStorage(() => (LIVE ? { getItem: () => null, setItem: () => {}, removeItem: () => {} } : localStorage)),
       skipHydration: true,
       partialize: ({ mode, posts, active, conns, messages, notices, blocked, profile, seeded }): Saved => ({ mode, posts, active, conns, messages, notices, blocked, profile, seeded }),
     },
@@ -338,10 +352,12 @@ const memo = <A extends unknown[], R>(inputs: (s: App) => A, work: (...a: A) => 
 
 /** Your active post, everyone you may see, and who of them matches. */
 export const getView = memo(
-  (s) => [s.mode, s.posts, s.active, s.center, s.profile, s.blocked, s.arrived, s.bootAt] as const as [App['mode'], App['posts'], App['active'], App['center'], App['profile'], App['blocked'], App['arrived'], number],
-  (mode, posts, active, center, profile, blocked, arrived, bootAt) => {
+  (s) => [s.mode, s.posts, s.active, s.center, s.profile, s.blocked, s.arrived, s.bootAt, s.remote] as const as [App['mode'], App['posts'], App['active'], App['center'], App['profile'], App['blocked'], App['arrived'], number, App['remote']],
+  (mode, posts, active, center, profile, blocked, arrived, bootAt, remote) => {
     const usable = posts.filter((p) => p.mode === mode && p.status === 'live')
     const mine = usable.find((p) => p.id === active[mode]) ?? usable[0] ?? null
+    // The backend already decided who you may see and who matches.
+    if (remote) return { mine, others: remote.mode === mode ? remote.others : [], matches: remote.mode === mode && remote.mine === (mine?.id ?? null) ? remote.matches : [] }
     const along = mine ? alongRoute(mine).slice(0, arrived[mine.id] ?? 99) : []
     const used = new Set(along.map((o) => o.person.id))
     const others = [...along, ...nearby(center, mode, bootAt).filter((o) => !used.has(o.person.id))]

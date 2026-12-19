@@ -64,7 +64,7 @@ function Plan({ other, unlocked }: { other: Other; unlocked: boolean }) {
         {/* The private part is only put on the page once you are connected. */}
         {unlocked && (
           <dl>
-            <Row label="Starts">{post.from.lat.toFixed(4)}, {post.from.lng.toFixed(4)}</Row>
+            <Row label="Starts">{post.from.label || `${post.from.lat.toFixed(4)}, ${post.from.lng.toFixed(4)}`}</Row>
             <Row label="Rides with">{who}</Row>
             <Row label="Cost">{costTag(post.prefs.cost)}</Row>
             {post.notes && <Row label="Note">{post.notes}</Row>}
@@ -137,7 +137,7 @@ export function ConnectPanel({ id }: { id: string }) {
           <Avatar name={person.name} className="size-14 text-2xl" />
           <div className="min-w-0">
             <h2 className="flex items-center gap-2 font-display text-2xl leading-tight">{person.name}<Verified person={person} /></h2>
-            <p className="text-sm text-mute">{person.uni ?? (person.verified ? 'Verified' : 'Not verified yet')} · {plural(person.rides, 'ride')} · 👍 {person.thumbsUp}%</p>
+            <p className="text-sm text-mute">{person.uni ?? (person.verified ? 'Verified' : 'Not verified yet')} · {plural(person.rides, 'ride')} · {person.thumbsUp == null ? 'no ratings yet' : `👍 ${person.thumbsUp}%`}</p>
           </div>
           {match && <span className="ml-auto font-display text-2xl">{match.score}%</span>}
         </div>

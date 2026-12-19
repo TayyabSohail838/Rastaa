@@ -5,6 +5,7 @@ import Map, { Marker, type MapRef } from 'react-map-gl/maplibre'
 import { AnimatePresence } from 'motion/react'
 import '@/lib/maplibre'
 import { learnAreas } from '@/lib/area'
+import { LIVE } from '@/lib/auth'
 import { bearing, overlap } from '@/lib/geo'
 import { nameOf, roadRoute } from '@/lib/places'
 import { findOther, isSeated, useApp, useShown, useView } from '@/lib/store'
@@ -74,18 +75,18 @@ export function LiveMap() {
   const [known, setKnown] = useState<{ scope: string; ids: Set<string> }>({ scope: '', ids: new Set() })
   const scope = `${mode}${mine?.id}${location}`
   if (known.scope !== scope) setKnown({ scope, ids: new Set(shown.map((o) => o.post.id)) })
-  const isNew = (o: Other) => known.scope === scope && !!mine && !known.ids.has(o.post.id) && o.post.id.endsWith(mine.id)
+  const isNew = (o: Other) => known.scope === scope && !!mine && !known.ids.has(o.post.id) && (LIVE ? matches.some((m) => m.post.id === o.post.id) : o.post.id.endsWith(mine.id))
 
-  // Passers-by only have a rough line, so their real road is looked up when you stop on them.
-  const onMyRoad = !!match || !!conn
+  // In the demo passers-by only have a rough line, so their real road is looked up when you stop on them.
+  const hasRoad = LIVE || !!match || !!conn
   const [road, setRoad] = useState<{ id: string; line: Line } | null>(null)
   useEffect(() => {
-    if (!other || onMyRoad) return
+    if (!other || hasRoad) return
     let live = true
     const t = setTimeout(() => void roadRoute(other.post.from, other.post.to).then((line) => live && setRoad({ id: other.post.id, line })), 180)
     return () => { live = false; clearTimeout(t) }
-  }, [other, onMyRoad])
-  const theirs = !other ? NONE : onMyRoad ? other.post.route : road?.id === other.post.id ? road.line : NONE
+  }, [other, hasRoad])
+  const theirs = !other ? NONE : hasRoad ? other.post.route : road?.id === other.post.id ? road.line : NONE
   const base = conn?.mine ?? mine
   const shared = useMemo(() => {
     if (match) return match.overlap

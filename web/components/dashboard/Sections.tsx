@@ -2,6 +2,8 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
 import { motion } from 'motion/react'
+import { changeEmail, checkEmailChange, LIVE } from '@/lib/auth'
+import { refreshProfile } from '@/lib/backend'
 import { clock, costTag, day, DAYS, plural, seatTag, vehicleName } from '@/lib/format'
 import { isOpen, useApp } from '@/lib/store'
 import type { Connection, Place, Post, Profile } from '@/lib/types'
@@ -196,6 +198,7 @@ const Block = ({ title, children }: { title: string; children: ReactNode }) => (
   <section className="border-t-[1.5px] border-ink py-5"><h2 className="mb-3 text-lg font-semibold">{title}</h2>{children}</section>
 )
 
+const UNI_EMAIL = /^\S+@[\w-]+(\.[\w-]+)*\.(edu|ac)(\.\w+)?$/i
 const CHIP = { none: 'Not verified', pending: 'Pending', verified: 'Verified ✓' }
 
 function VerifyRow({ kind, label, placeholder, check, hint }: { kind: 'email' | 'phone'; label: string; placeholder: string; check: (v: string) => boolean; hint: string }) {
@@ -222,6 +225,52 @@ function VerifyRow({ kind, label, placeholder, check, hint }: { kind: 'email' | 
         <p className="flex items-center justify-between gap-3"><span className="truncate">{kind === 'email' ? profile.email : profile.phone}</span>{status === 'verified' && <button type="button" className="text-link text-sm" onClick={() => setProfile(kind === 'email' ? { emailStatus: 'none', uni: '' } : { phoneStatus: 'none' })}>Change</button>}</p>
       )}
       {bad && <p role="alert" className="mt-1.5 text-sm font-medium text-[#b62a10]">{hint}</p>}
+    </form>
+  )
+}
+
+/** University email with a real code. The address also becomes the login email. */
+function VerifyEmail() {
+  const { email, emailStatus, uni } = useApp((s) => s.profile)
+  const [value, setValue] = useState('')
+  const [sentTo, setSentTo] = useState<string | null>(null)
+  const [code, setCode] = useState('')
+  const [error, setError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const submit = async (e: FormEvent) => {
+    e.preventDefault()
+    if (busy) return
+    const v = value.trim().toLowerCase()
+    if (!sentTo && !UNI_EMAIL.test(v)) return setError('Use your university address. It usually ends in .edu or .edu.pk.')
+    if (sentTo && code.length < 6) return setError('Enter all 6 digits.')
+    setBusy(true)
+    const old = email
+    const failed = sentTo ? await checkEmailChange(sentTo, code) : await changeEmail(v)
+    if (!failed && sentTo) {
+      await refreshProfile()
+      // Supabase can be set to ask the old address as well.
+      setSentTo(useApp.getState().profile.emailStatus === 'verified' || sentTo === old ? null : old)
+    } else if (!failed) setSentTo(v)
+    if (!failed) setCode('')
+    setError(failed)
+    setBusy(false)
+  }
+  return (
+    <form noValidate onSubmit={(e) => void submit(e)} className="mb-4">
+      <div className="mb-1.5 flex items-center justify-between"><label htmlFor="v-email" className="font-medium">University email</label><span className={`tag rounded-full border-[1.5px] border-ink px-2.5 py-0.5 ${emailStatus === 'verified' ? 'bg-lime' : ''}`}>{CHIP[emailStatus]}</span></div>
+      {emailStatus === 'verified' ? <p className="truncate">{email} · {uni}</p> : (
+        <>
+          {sentTo && <p className="mb-2 [overflow-wrap:anywhere]">Enter the 6-digit code we sent to <strong>{sentTo}</strong>. <button type="button" className="text-link" onClick={() => { setSentTo(null); setError(null) }}>Change email</button></p>}
+          <div className="flex gap-2">
+            {sentTo
+              ? <input key="code" id="v-email" className="input" aria-label="6-digit code" inputMode="numeric" autoComplete="one-time-code" autoFocus value={code} aria-invalid={!!error} onChange={(e) => { setCode(e.target.value.replace(/\D/g, '').slice(0, 6)); setError(null) }} />
+              : <input key="email" id="v-email" className="input" type="email" placeholder="you@university.edu.pk" value={value} aria-invalid={!!error} onChange={(e) => { setValue(e.target.value); setError(null) }} />}
+            <button type="submit" disabled={busy} className="abtn">{busy ? 'One moment…' : sentTo ? 'Check' : 'Verify'}</button>
+          </div>
+          {!sentTo && <p className="mt-1.5 text-sm text-mute">This becomes the email you log in with.</p>}
+        </>
+      )}
+      {error && <p role="alert" className="mt-1.5 text-sm font-medium text-[#b62a10]">{error}</p>}
     </form>
   )
 }
@@ -259,7 +308,7 @@ function Places() {
 }
 
 export function ProfilePage() {
-  const { profile: p, conns, blocked, setProfile, set } = useApp()
+  const { profile: p, conns, blocked, setProfile, unblock } = useApp()
   const done = conns.filter((c) => c.status === 'done')
   const rated = done.filter((c) => c.theirs)
   const up = rated.length ? Math.round((rated.filter((c) => c.theirs === 'up').length / rated.length) * 100) : null
@@ -280,9 +329,11 @@ export function ProfilePage() {
         </div>
       </div>
       <Block title="Verification">
-        <VerifyRow kind="email" label="University email" placeholder="you@university.edu.pk" check={(v) => /^\S+@[\w-]+(\.[\w-]+)*\.(edu|ac)(\.\w+)?$/i.test(v)} hint="Use your university address. It usually ends in .edu or .edu.pk." />
+        {LIVE ? <VerifyEmail /> : <>
+        <VerifyRow kind="email" label="University email" placeholder="you@university.edu.pk" check={(v) => UNI_EMAIL.test(v)} hint="Use your university address. It usually ends in .edu or .edu.pk." />
         <VerifyRow kind="phone" label="Phone number" placeholder="0300 1234567" check={(v) => v.replace(/\D/g, '').length >= 10} hint="Enter a full phone number." />
         <p className="text-sm text-mute">Demo: no email or text is sent, and checks pass by themselves.</p>
+        </>}
       </Block>
       <Block title="Default preferences">
         <PrefFields
@@ -298,7 +349,7 @@ export function ProfilePage() {
           <input className="input" aria-label="Contact phone" type="tel" placeholder="Phone" value={p.emergency.phone} onChange={(e) => contact({ phone: e.target.value })} />
         </div>
         <p className="mb-2 mt-5 font-medium">Blocked people</p>
-        {blocked.length ? blocked.map((b) => <p key={b.id} className="flex min-h-11 items-center justify-between">{b.name}<button type="button" className="abtn sm" onClick={() => set({ blocked: blocked.filter((x) => x.id !== b.id) })}>Unblock</button></p>) : <p className="text-mute">You haven&apos;t blocked anyone.</p>}
+        {blocked.length ? blocked.map((b) => <p key={b.id} className="flex min-h-11 items-center justify-between">{b.name}<button type="button" className="abtn sm" onClick={() => unblock(b.id)}>Unblock</button></p>) : <p className="text-mute">You haven&apos;t blocked anyone.</p>}
       </Block>
       <div className="border-t-[1.5px] border-ink pt-5"><button type="button" className="abtn" onClick={() => void leave()}>Log out</button></div>
     </Section>

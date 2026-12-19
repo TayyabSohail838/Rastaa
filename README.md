@@ -8,12 +8,12 @@ The backend is Supabase: Postgres + PostGIS, Auth, Realtime, and an Edge Functio
 ## What's here
 | Path | What |
 |---|---|
-| `supabase/migrations/` | Schema, RLS (women-only rules), and all API functions |
+| `supabase/migrations/` | Schema, RLS, and all API functions. The `20261219` files replace the first ride model with posts, connections and chat |
 | `supabase/seed.sql` | Demo users, Lahore trips and ride history. Generated, so don't edit it |
 | `supabase/functions/route/` | Edge Function: road routes from OSRM, with an offline fallback |
 | `supabase/functions/_shared/demo-routes.json` | 6 real Lahore road routes, used by both the seed and the fallback |
 | `scripts/build-seed.mjs` | Regenerates `seed.sql` (personas, trips, history) |
-| `tests/` | 11 backend tests on in-memory Postgres + PostGIS (no Docker needed) |
+| `tests/` | 15 backend tests on in-memory Postgres + PostGIS (no Docker needed) |
 
 ## Setup (hosted Supabase, ~10 minutes)
 1. Create a free project at supabase.com. Note the **project ref**, the **database password**, and from *Project Settings → API* the **URL** and **anon key**.
@@ -24,7 +24,7 @@ The backend is Supabase: Postgres + PostGIS, Auth, Realtime, and an Edge Functio
    npx supabase db push
    ```
 3. Load demo data: open *SQL Editor*, paste the contents of `supabase/seed.sql`, and click Run.
-   **Run it again about 10 minutes before the demo** so trip departure times are fresh.
+   **Run it again about 10 minutes before the demo** so post times are fresh.
 4. Deploy the routing function: `npx supabase functions deploy route`
 5. Dashboard settings:
    - *Authentication → Sign In / Providers → Email*: keep it enabled. Then go to *Authentication → Email Templates* and make the magic link template show `{{ .Token }}`, so users receive a 6-digit code.
@@ -35,7 +35,7 @@ The backend is Supabase: Postgres + PostGIS, Auth, Realtime, and an Edge Functio
 ## Development
 ```bash
 npm install
-npm test             # runs migrations + seed + 11 tests in PGlite (in-memory Postgres + PostGIS)
+npm test             # runs migrations + seed + 15 tests in PGlite (in-memory Postgres + PostGIS)
 npm run seed:build   # after editing personas/trips in scripts/build-seed.mjs
 ```
 With Docker installed, `npx supabase start` also runs the full stack locally and applies the migrations and seed automatically.
@@ -56,5 +56,5 @@ Without those values, `npm run dev` shows the screens in preview mode: any 6 dig
 
 ### Dashboard
 `/dashboard`, `/rides`, `/ride-again` and `/profile`, built from [docs/dashboard.md](docs/dashboard.md). Logging in takes you there.
-Other riders, replies and accepts are simulated (`web/lib/mock.ts` and the timers in `web/lib/store.ts`). Your own posts and chats are kept in this browser only, under `rastaa-demo` in localStorage. It doesn't use the Supabase ride tables yet.
+With the two Supabase values in `web/.env.local`, everything is real: `web/lib/backend.ts` replaces the actions in `web/lib/store.ts` with backend calls and listens for live updates. Without them, `npm run dev` runs a demo with invented people (`web/lib/mock.ts`), saved in this browser only.
 Map tiles come from OpenFreeMap, place search from Photon and road routes from the public OSRM server, so those parts need internet.
