@@ -85,7 +85,9 @@ The rider listens with `.on('broadcast', { event: 'location' }, …)`. For the p
 
 ## 5. University email and phone
 
-There is nothing custom to build; Supabase sends the code.
+**Now (no mail service):** "Confirm email" is off, so an address can be made up. The university badge is therefore only given when Google proves the address: the person signs in with their university's Google account. If somebody already made a password account with that address, its password stops working and it is signed out.
+
+**Later (with SMTP):** switch "Confirm email" on, put `{{ .Token }}` in the "Confirm signup" template, and run `update app_settings set emails_proven = true;`. Confirmed addresses then count, and the app shows the code steps by itself. Accounts made before that were never checked, so look through them first. Supabase sends the code:
 
 ```ts
 await supabase.auth.updateUser({ email: 'me@nust.edu.pk' })                      // sends a code
@@ -93,13 +95,13 @@ await supabase.auth.verifyOtp({ email: 'me@nust.edu.pk', token, type: 'email_cha
 await supabase.rpc('my_profile')                                                 // emailStatus: 'verified', uni: 'NUST'
 ```
 
-This becomes the user's login email. Someone who signs up with a university address is verified straight away. The "Change email address" template must show `{{ .Token }}`. With "Secure email change" switched on in Supabase, the old address has to confirm as well.
+This becomes the user's login email. The "Change email address" template must show `{{ .Token }}`. With "Secure email change" switched on in Supabase, the old address has to confirm as well.
 
 Phone works the same way (`updateUser({ phone })`, type `phone_change`), but needs a paid SMS provider. Hide that row until there is one.
 
 ## 6. Demo accounts
 
-Password for all: `SaathChalo123!`, with `supabase.auth.signInWithPassword`. The login page only offers email codes, so the demo needs a small password option.
+Password for all: `SaathChalo123!`, with `supabase.auth.signInWithPassword`. They also work on the login page.
 
 | Email | Who |
 |---|---|

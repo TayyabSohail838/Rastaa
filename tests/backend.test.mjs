@@ -299,6 +299,7 @@ test('blocking hides both people and ends their rides; reports are stored', asyn
 })
 
 test('profile: private details, university badge from a confirmed email', async () => {
+  await sql('update app_settings set emails_proven = true')
   const p = await call(ID.ali, 'save_profile', { p: { bio: 'Hi', places: [{ label: 'Home', lat: 31.5, lng: 74.3 }], emergency: { name: 'Abba', phone: '0300' } } })
   assert.deepEqual([p.name, p.bio, p.places[0].label, p.emergency.name, p.emailStatus], ['Ali Hassan', 'Hi', 'Home', 'Abba', 'none'])
   await sql(`update auth.users set email_change = 'ali@stu.nust.edu.pk' where id=$1`, [ID.ali])
@@ -306,6 +307,7 @@ test('profile: private details, university badge from a confirmed email', async 
   await sql(`update auth.users set email = 'ali@stu.nust.edu.pk', email_change = '' where id=$1`, [ID.ali])
   const v = await call(ID.ali, 'my_profile')
   assert.deepEqual([v.emailStatus, v.uni], ['verified', 'NUST'])
+  await sql('update app_settings set emails_proven = false')
   for (const [e, u] of [['a@lums.edu.pk', 'LUMS'], ['a@mit.edu', 'MIT'], ['a@ox.ac.uk', 'OX'], ['a@gmail.com', null], ['a@evil.edu.xyz', null], ['a@edu.pk', null]])
     assert.equal((await sql('select _uni_of($1) u', [e]))[0].u, u, e)
 })
@@ -514,4 +516,32 @@ test('guests: an account each, private chats with demo people, never mixed with 
   await sql("update profiles set created_at = now() - interval '3 days' where id in ($1, $2)", [g(1), g(4)])
   await sql('select refresh_demo()')
   assert.deepEqual((await sql("select id from auth.users where id::text like 'c0000000-%' order by id")).map((x) => x.id), [g(2), g(3), g(4)])
+})
+
+test('email and password: a made-up university address gets no badge, and Google takes an address back', async () => {
+  const id = (n) => 'd0000000-0000-4000-8000-00000000000' + n
+  const add = (n, email, pw) => sql("insert into auth.users (id, email, encrypted_password, raw_user_meta_data, created_at) values ($1, $2, $3, '{\"full_name\":\"Sara\",\"gender\":\"female\"}', now())", [id(n), email, pw])
+  const confirm = (n) => sql('update auth.users set email_confirmed_at = now() where id = $1', [id(n)])
+  const google = (n, email) => sql("insert into auth.identities (id, provider_id, user_id, identity_data, provider) values (gen_random_uuid(), $1, $2, $3, 'google')", ['g' + n, id(n), JSON.stringify({ email, email_verified: true })])
+  const sessions = async (n) => (await sql('select 1 from auth.sessions where user_id = $1', [id(n)])).length
+  const badge = async (n) => { const p = await call(id(n), 'my_profile'); return [p.emailStatus, p.uni || null] }
+
+  // Supabase confirms the address by itself when "Confirm email" is off.
+  await add(1, 'sara@lums.edu.pk', 'hash'); await confirm(1)
+  assert.deepEqual(await badge(1), ['none', null])
+  assert.ok((await call(id(1), 'save_post', { p: newPost() })).id, 'can still use the app')
+  await sql("update auth.users set email = 'sara@nust.edu.pk' where id = $1", [id(1)])
+  assert.deepEqual(await badge(1), ['none', null], 'changing the address does not help')
+
+  // The real owner signs in with Google: the badge appears, the old password and sessions are gone.
+  await sql('insert into auth.sessions values (gen_random_uuid(), $1)', [id(1)])
+  await google(1, 'sara@nust.edu.pk')
+  assert.deepEqual(await badge(1), ['verified', 'NUST'])
+  assert.equal((await sql('select encrypted_password p from auth.users where id = $1', [id(1)]))[0].p, '')
+  assert.equal(await sessions(1), 0)
+
+  // Somebody new with Google, in the order Supabase does it.
+  await add(2, 'omar@lums.edu.pk', ''); await google(2, 'omar@lums.edu.pk'); await confirm(2)
+  assert.deepEqual(await badge(2), ['verified', 'LUMS'])
+  await sql("delete from auth.users where id::text like 'd0000000-%'")
 })

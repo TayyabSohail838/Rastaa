@@ -32,6 +32,8 @@ create table auth.identities (
   created_at timestamptz, updated_at timestamptz
 );
 
+create table auth.sessions (id uuid primary key, user_id uuid references auth.users on delete cascade);
+
 create function auth.uid() returns uuid language sql stable as $$
   select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid
 $$;

@@ -28,7 +28,7 @@ The backend is Supabase: Postgres + PostGIS, Auth, Realtime, and an Edge Functio
    The seed also switches on **demo mode**: invented people answer requests by themselves and turn up on any route. Before real users travel with the app, run `update app_settings set demo_mode = false; select refresh_demo();`
 4. Deploy the routing function: `npx supabase functions deploy route`
 5. Dashboard settings:
-   - *Authentication → Sign In / Providers → Email*: keep it enabled. Then go to *Authentication → Email Templates* and make the magic link template show `{{ .Token }}`, so users receive a 6-digit code.
+   - *Authentication → Sign In / Providers → Email*: keep it enabled and switch **Confirm email off**. Supabase's own mail service only reaches the project's team, so nobody else would get a code.
    - *Realtime → Settings*: make sure public channels are allowed. Live tracking uses broadcast.
    - SQL editor: `update app_settings set petrol_price_pkr = <current price>;`
 6. Give your frontend teammate `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` (see `.env.example`).
@@ -52,8 +52,9 @@ Sign copy and positions live in `web/lib/scenes.ts`; colours are in `web/app/glo
 Add `?view=flat` to the URL to preview the version for devices that can't run 3D.
 
 ### Log in and sign up
-`/login` and `/signup` use Supabase email codes (no passwords). To switch on real accounts, copy `.env.example` to `web/.env.local`, fill in the two values, and restart `npm run dev`. The email template must show `{{ .Token }}` (setup step 5).
-Without those values, `npm run dev` shows the screens in preview mode: any 6 digits work and nothing is sent. A production build shows "Accounts aren't switched on yet" instead.
+`/login` and `/signup` use an email and password, plus Google when that is switched on in Supabase. To switch on real accounts, copy `.env.example` to `web/.env.local`, fill in the two values, and restart `npm run dev`. "Confirm email" must be off (setup step 5), unless a mail service (SMTP) is connected; then the app asks for a 6-digit code by itself.
+There is no password reset by email yet. People who joined with Google can set a password under Profile.
+Without those values, `npm run dev` shows the screens in preview mode: no account is made and nothing is sent. A production build shows "Accounts aren't switched on yet" instead.
 
 ### Dashboard
 `/dashboard`, `/rides`, `/ride-again`, `/impact` (points and savings) and `/profile`, built from [docs/dashboard.md](docs/dashboard.md). Logging in takes you there.

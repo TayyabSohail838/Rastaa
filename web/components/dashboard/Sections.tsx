@@ -1,8 +1,8 @@
 'use client'
-import { useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
 import { motion } from 'motion/react'
-import { changeEmail, checkEmailChange, LIVE } from '@/lib/auth'
+import { changeEmail, checkEmailChange, LIVE, setPassword, signInWays } from '@/lib/auth'
 import { refreshProfile } from '@/lib/backend'
 import { clock, costTag, day, DAYS, plural, seatTag, vehicleName } from '@/lib/format'
 import { isOpen, useApp } from '@/lib/store'
@@ -243,6 +243,8 @@ function VerifyEmail() {
   const [code, setCode] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const [codes, setCodes] = useState(false)
+  useEffect(() => { void signInWays().then((on) => setCodes(on.codes)) }, [])
   const submit = async (e: FormEvent) => {
     e.preventDefault()
     if (busy) return
@@ -263,8 +265,10 @@ function VerifyEmail() {
   }
   return (
     <form noValidate onSubmit={(e) => void submit(e)} className="mb-4">
-      <div className="mb-1.5 flex items-center justify-between"><label htmlFor="v-email" className="font-medium">University email</label><span className={`tag rounded-full border-[1.5px] border-ink px-2.5 py-0.5 ${emailStatus === 'verified' ? 'bg-lime' : ''}`}>{CHIP[emailStatus]}</span></div>
-      {emailStatus === 'verified' ? <p className="truncate">{email} · {uni}</p> : (
+      <div className="mb-1.5 flex items-center justify-between">{codes && emailStatus !== 'verified' ? <label htmlFor="v-email" className="font-medium">University email</label> : <span className="font-medium">University email</span>}<span className={`tag rounded-full border-[1.5px] border-ink px-2.5 py-0.5 ${emailStatus === 'verified' ? 'bg-lime' : ''}`}>{CHIP[emailStatus]}</span></div>
+      {emailStatus === 'verified' ? <p className="truncate">{email} · {uni}</p> : !codes ? (
+        <p className="text-mute">To get the verified badge, log out and choose <strong>Continue with Google</strong> with your university&apos;s Google account.</p>
+      ) : (
         <>
           {sentTo && <p className="mb-2 [overflow-wrap:anywhere]">Enter the 6-digit code we sent to <strong>{sentTo}</strong>. <button type="button" className="text-link" onClick={() => { setSentTo(null); setError(null) }}>Change email</button></p>}
           <div className="flex gap-2">
@@ -277,6 +281,39 @@ function VerifyEmail() {
         </>
       )}
       {error && <p role="alert" className="mt-1.5 text-sm font-medium text-[#b62a10]">{error}</p>}
+    </form>
+  )
+}
+
+function PasswordForm({ email }: { email: string }) {
+  const [value, setValue] = useState('')
+  const [shown, setShown] = useState(false)
+  const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null)
+  const [busy, setBusy] = useState(false)
+  const submit = async (e: FormEvent) => {
+    e.preventDefault()
+    if (busy) return
+    if (value.length < 8) return setNote({ ok: false, text: 'Use at least 8 characters.' })
+    setBusy(true)
+    const failed = await setPassword(value)
+    if (!failed) setValue('')
+    setNote(failed ? { ok: false, text: failed } : { ok: true, text: 'Password saved.' })
+    setBusy(false)
+  }
+  return (
+    <form noValidate onSubmit={(e) => void submit(e)}>
+      <p className="mb-3 [overflow-wrap:anywhere]">Set a password to log in with <strong>{email}</strong>, also if you joined with Google.</p>
+      {/* tells password managers which account this is for */}
+      <input type="email" autoComplete="username" value={email} readOnly hidden />
+      <div className="mb-1.5 flex items-baseline justify-between">
+        <label htmlFor="new-password" className="font-medium">New password</label>
+        <button type="button" className="text-link text-sm" aria-pressed={shown} onClick={() => setShown(!shown)}>{shown ? 'Hide' : 'Show'}<span className="sr-only"> password</span></button>
+      </div>
+      <div className="flex gap-2">
+        <input id="new-password" className="input" type={shown ? 'text' : 'password'} autoComplete="new-password" autoCapitalize="none" spellCheck={false} maxLength={72} placeholder="At least 8 characters" value={value} aria-invalid={note?.ok === false} onChange={(e) => { setValue(e.target.value); setNote(null) }} />
+        <button type="submit" disabled={busy} className="abtn">{busy ? 'One moment…' : 'Save'}</button>
+      </div>
+      {note && <p role={note.ok ? 'status' : 'alert'} className={`mt-1.5 text-sm font-medium ${note.ok ? '' : 'text-[#b62a10]'}`}>{note.text}</p>}
     </form>
   )
 }
@@ -341,6 +378,8 @@ export function ProfilePage() {
         <p className="text-sm text-mute">Demo: no email or text is sent, and checks pass by themselves.</p>
         </>}
       </Block>
+      {/* guests have no email, and the demo accounts are shared */}
+      {LIVE && p.email && !p.email.endsWith('.test') && <Block title="Password"><PasswordForm email={p.email} /></Block>}
       <Block title="Default preferences">
         <PrefFields
           value={{ gender: p.prefs.gender, verifiedOnly: p.prefs.verifiedOnly, sameUni: !!p.prefs.sameUni, cost: p.prefs.cost.type, amount: p.prefs.cost.amount ? String(p.prefs.cost.amount) : '' }}
