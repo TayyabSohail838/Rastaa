@@ -15,7 +15,6 @@ import { Toasts } from './Notifications'
 import { PostModal } from './PostModal/PostModal'
 import { SidePanel } from './SidePanel'
 import { TopBar } from './TopBar'
-import { VoicePost } from './VoicePost'
 import { Lanes } from './ui'
 
 const NAV: [string, string, IconName][] = [['/dashboard', 'Map', 'map'], ['/rides', 'My rides', 'rides'], ['/ride-again', 'Ride again', 'again'], ['/impact', 'Impact', 'impact'], ['/profile', 'Profile', 'profile']]
@@ -108,13 +107,11 @@ export default function Shell({ children }: { children: ReactNode }) {
                 )}
                 {onMap && (
                   <div className="absolute right-3 z-20 flex gap-2 max-md:hidden md:bottom-3">
-                    <button type="button" onClick={() => set({ voice: true })} className="abtn min-h-[52px] px-5 text-base shadow-[0_6px_24px_rgb(10_10_10/0.18)]"><Icon name="mic" />Say it</button>
                     <button type="button" onClick={newPost} className="abtn lime min-h-[52px] px-6 text-base shadow-[0_6px_24px_rgb(10_10_10/0.18)]"><Icon name="plus" />{mode === 'need' ? 'Post a request' : 'Post a trip'}</button>
                   </div>
                 )}
                 {onMap && (
                   <div className="absolute right-3 top-[134px] z-20 flex gap-2 md:hidden">
-                    <button type="button" onClick={() => set({ voice: true })} aria-label="Say your ride" className="abtn size-11 p-0 shadow-[0_6px_24px_rgb(10_10_10/0.18)]"><Icon name="mic" /></button>
                     <button type="button" onClick={newPost} aria-label={mode === 'need' ? 'Post a request' : 'Post a trip'} className="abtn lime min-h-11 px-4 shadow-[0_6px_24px_rgb(10_10_10/0.18)]"><Icon name="plus" />Post</button>
                   </div>
                 )}
@@ -131,7 +128,6 @@ export default function Shell({ children }: { children: ReactNode }) {
           <SidePanel />
         </div>
         <PostModal />
-        <VoicePost />
         <Toasts />
         <AppCursor />
       </div>

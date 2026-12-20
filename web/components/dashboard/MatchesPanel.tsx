@@ -157,7 +157,6 @@ export function MatchesPanel() {
             <div className="mb-3 flex items-center justify-between gap-3 rounded-xl bg-paper p-3">
               <p className="font-display text-lg leading-tight">Where are you headed?</p>
               <span className="flex gap-1.5">
-                <button type="button" aria-label="Say your ride" title="Say your ride" className="abtn size-[34px] min-h-[34px] p-0" onClick={() => set({ voice: true })}><Icon name="mic" className="size-[18px]" /></button>
                 <button type="button" className="abtn lime sm" onClick={newPost}>Set route</button>
               </span>
             </div>

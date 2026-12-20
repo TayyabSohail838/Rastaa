@@ -17,8 +17,6 @@ export type Draft = Partial<Pick<Post, 'from' | 'to' | 'time' | 'flexMin' | 'rep
   /** Ride again: ask this person directly and skip matching. */
   direct?: { id: string; name: string }
   startAt?: number
-  /** Filled in from a sentence: what was said, who read it, and what is still missing. */
-  said?: { text: string; ai: boolean; from: string; to: string; missing: string }
 }
 export type NewPost = Omit<Post, 'id' | 'userId' | 'status'>
 
@@ -47,8 +45,6 @@ type Live = {
   hover: string | null
   panel: PanelRef | null
   draft: Draft | null
-  /** The box where you say or type your ride in one sentence. */
-  voice: boolean
   picking: string | null // chat room waiting for a pickup point
   toasts: Notice[]
   fly: (LatLng & { zoom?: number }) | null
@@ -171,7 +167,7 @@ export const useApp = create<App>()(
       return {
         ...EMPTY,
         bootAt: Date.now(), now: Date.now(), center: FALLBACK, location: 'asking', arrived: {}, fresh: null,
-        filters: [], sort: 'best', leavingBy: 180, hover: null, panel: null, draft: null, voice: false, picking: null, toasts: [], fly: null, found: null, remote: null,
+        filters: [], sort: 'best', leavingBy: 180, hover: null, panel: null, draft: null, picking: null, toasts: [], fly: null, found: null, remote: null,
 
         set: (s) => set(s),
         setProfile: (p) => set((s) => ({ profile: { ...s.profile, ...p } })),
@@ -334,7 +330,7 @@ export const useApp = create<App>()(
         },
         reset: () => {
           session++
-          set({ ...EMPTY, arrived: {}, panel: null, draft: null, voice: false, picking: null, toasts: [], filters: [], found: null, remote: null })
+          set({ ...EMPTY, arrived: {}, panel: null, draft: null, picking: null, toasts: [], filters: [], found: null, remote: null })
         },
       }
     },
