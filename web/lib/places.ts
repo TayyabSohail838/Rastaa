@@ -1,9 +1,10 @@
 import { roughRoute, thin } from './geo'
 import type { LatLng, Line, Place } from './types'
 
-// Place search: Photon. Roads: OSRM's demo server. Both are free public OpenStreetMap services
-// meant for light use, so a real launch needs its own hosted versions.
+// Place search: Photon, and Nominatim when Photon is out. Roads: OSRM's demo server. All are free public
+// OpenStreetMap services meant for light use, so a real launch needs its own hosted versions.
 const PHOTON = 'https://photon.komoot.io'
+const NOMINATIM = 'https://nominatim.openstreetmap.org'
 const OSRM = 'https://router.project-osrm.org'
 /** Pakistan, so "Hyderabad" is the one in Sindh. The box also touches its neighbours, so the country is checked too. */
 const PAKISTAN = '60.8,23.6,77.9,37.1'
@@ -19,27 +20,70 @@ const toPlace = ({ properties: p, geometry }: Feature): Place & { detail: string
   return { label: name, detail, lng: geometry.coordinates[0], lat: geometry.coordinates[1] }
 }
 
-export async function searchPlaces(q: string, near: LatLng, signal: AbortSignal) {
-  const ask = async (more = '') => {
-    const res = await fetch(`${PHOTON}/api/?q=${encodeURIComponent(q)}&limit=10&lang=en&bbox=${PAKISTAN}&lat=${near.lat.toFixed(2)}&lon=${near.lng.toFixed(2)}${more}`, { signal })
-    if (!res.ok) throw new Error('search failed')
-    return ((await res.json()) as { features: Feature[] }).features.filter((f) => f.properties.countrycode === 'PK')
-  }
-  // Nearby places crowd out far cities ("Multan" in Lahore finds Multan Road), so cities are asked for separately.
-  const [places, towns] = await Promise.all([ask(), ask('&layer=city').catch(() => [])])
-  const cities = towns.filter(({ properties: p }) => /^(city|town)$/.test(p.osm_value) && p.name?.toLowerCase().startsWith(q.toLowerCase())).slice(0, 2)
+const unique = (all: (Place & { detail: string })[]) => {
   const seen = new Set<string>()
-  return [...cities, ...places].map(toPlace).filter((p) => {
+  return all.filter((p) => {
     const key = `${p.label}|${p.detail}`
     return !seen.has(key) && seen.add(key)
   }).slice(0, 6)
 }
 
+let photonBack = 0 // after a failure Photon is left alone for a minute, so nobody waits for it again and again
+
+/** Photon's answer. Throws after `ms`, or straight away while it is known to be out. */
+async function photon(path: string, ms: number, signal?: AbortSignal): Promise<Feature[]> {
+  if (Date.now() < photonBack) throw new Error('Photon is out')
+  const stop = new AbortController()
+  const quit = () => stop.abort()
+  if (signal?.aborted) quit()
+  signal?.addEventListener('abort', quit)
+  const timer = setTimeout(quit, ms)
+  try {
+    const res = await fetch(PHOTON + path, { signal: stop.signal })
+    if (!res.ok) throw new Error('search failed')
+    return ((await res.json()) as { features: Feature[] }).features
+  } catch (e) {
+    if (!signal?.aborted) photonBack = Date.now() + 60_000
+    throw e
+  } finally {
+    clearTimeout(timer)
+    signal?.removeEventListener('abort', quit)
+  }
+}
+
+type Found = { name?: string; display_name: string; lat: string; lon: string; address?: Record<string, string> }
+
+/** The backup search. Nominatim doesn't allow searching while somebody types, so only call this when they ask for it. */
+export async function searchBackup(q: string, near: LatLng): Promise<(Place & { detail: string })[]> {
+  const box = [near.lng - 0.5, near.lat + 0.5, near.lng + 0.5, near.lat - 0.5].map((n) => n.toFixed(2)).join()
+  const res = await fetch(`${NOMINATIM}/search?q=${encodeURIComponent(q)}&format=jsonv2&countrycodes=pk&limit=6&accept-language=en&viewbox=${box}`, { signal: AbortSignal.timeout(8000) })
+  if (!res.ok) throw new Error('search failed')
+  return unique(((await res.json()) as Found[]).map((f) => {
+    const [first, ...rest] = f.display_name.split(', ')
+    return { label: f.name || first, detail: rest.slice(0, 2).join(', '), lat: Number(f.lat), lng: Number(f.lon) }
+  }))
+}
+
+export async function searchPlaces(q: string, near: LatLng, signal: AbortSignal) {
+  const ask = async (more = '') => {
+    const found = await photon(`/api/?q=${encodeURIComponent(q)}&limit=10&lang=en&bbox=${PAKISTAN}&lat=${near.lat.toFixed(2)}&lon=${near.lng.toFixed(2)}${more}`, 5000, signal)
+    return found.filter((f) => f.properties.countrycode === 'PK')
+  }
+  // Nearby places crowd out far cities ("Multan" in Lahore finds Multan Road), so cities are asked for separately.
+  const [places, towns] = await Promise.all([ask(), ask('&layer=city').catch(() => [])])
+  const cities = towns.filter(({ properties: p }) => /^(city|town)$/.test(p.osm_value) && p.name?.toLowerCase().startsWith(q.toLowerCase())).slice(0, 2)
+  return unique([...cities, ...places].map(toPlace))
+}
+
 export async function nameOf(p: LatLng): Promise<string> {
   try {
-    const res = await fetch(`${PHOTON}/reverse?lang=en&lat=${p.lat}&lon=${p.lng}`, { signal: AbortSignal.timeout(4000) })
-    const { features } = (await res.json()) as { features: Feature[] }
-    return features[0] ? toPlace(features[0]).label : 'Dropped pin'
+    const [spot] = await photon(`/reverse?lang=en&lat=${p.lat}&lon=${p.lng}`, 4000)
+    if (spot) return toPlace(spot).label
+  } catch { /* the backup names it */ }
+  try {
+    const res = await fetch(`${NOMINATIM}/reverse?format=jsonv2&zoom=17&accept-language=en&lat=${p.lat}&lon=${p.lng}`, { signal: AbortSignal.timeout(5000) })
+    const f = (await res.json()) as Partial<Found>
+    return f.name || f.address?.road || f.address?.neighbourhood || f.address?.suburb || 'Dropped pin'
   } catch {
     return 'Dropped pin'
   }
